@@ -12,3 +12,35 @@ The fractionated, Bruker, and predicted cases run when selected. No test data or
 Inside a Slurm job, run `bash test/run-nftest.sh test-integration-DIANN-bruker`. The runner writes outputs and work files under `/scratch/$SLURM_JOB_ID/<case>`.
 
 The HeLa case also checks that DIA-NN accepts the staged EasyPQP library without a missing-fragment-annotation warning.
+
+## OpenSWATH cases
+
+The `test-integration-OpenSWATH`, `test-integration-OpenSWATH-fractionated`, and
+`test-integration-OpenSWATH-single` cases reuse the E. coli acquisitions and libraries.
+They select `quantitation_method = 'OpenSWATH'` and exercise multi-run TRIC alignment,
+fraction aggregation, and the single-acquisition selection path, respectively.
+All three use the custom SQLite OSW merger, a single cohort-wide scoring pass,
+and native sample-level plus global peptide/upstream protein-group inference.
+The fractionated case exercises distinct fraction assay IDs, sample-level run IDs,
+and acquisition/fraction provenance. Different selected fragments across fractions
+must be accepted. The single case must skip TRIC preparation and alignment.
+
+Expected merged OSW identities: the same fraction assay has one precursor ID across
+samples, different fractions have distinct precursor IDs, matching targets share a
+peptide ID, and every feature links to one acquisition. Sample q-values are shared
+across a sample's fractions; global q-values are shared across samples. These are
+worker-side inspection expectations; no Python test scripts are added.
+
+All three cases require the regenerated E. coli mzML fixtures preprocessed with
+ProteoWizard's `--filter "demultiplex optimization=overlap_only"`. The staggered
+acquisitions are demultiplexed before OpenSWATH extraction; no custom
+`min_upper_edge_dist` override is applied. The configs retain 20 ppm extraction
+and an uncalibrated full-RT search.
+
+For these E. coli fixtures, the regenerated paths are
+`LFQ_Orbitrap_AIF_Ecoli_0{1,2}-10min-{3,4,5}.mzML` for the fractionated case and
+`LFQ_Orbitrap_AIF_Ecoli_01-30min-3.mzML` for the single-acquisition case. The older
+`_indexed-10min-*` and `_indexed-30min-*` paths refer to the original conversions;
+indexing alone does not demultiplex their overlapping isolation windows.
+
+No local integration tests have been run.

@@ -4,10 +4,17 @@ process prepare_EasyPQPLibrary {
     container params.docker_image_pyopenms
 
     input:
-        tuple val(dataset_id), path(library_tsv, stageAs: 'source-library.tsv')
+        tuple(
+            val(dataset_id),
+            path(library_tsv, stageAs: 'source-library.tsv')
+        )
 
     output:
-        tuple val(dataset_id), path('library.tsv'), emit: prepared
+        tuple(
+            val(dataset_id),
+            path('library.tsv'),
+            emit: prepared
+        )
 
     script:
         """

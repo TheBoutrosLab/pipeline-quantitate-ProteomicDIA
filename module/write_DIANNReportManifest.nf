@@ -7,7 +7,12 @@ process write_DIANNReportManifest {
         val(acquisition_pairs)
 
     output:
-        tuple path('diann-reports.csv'), path('reports/*'), path('acquisitions.tsv'), emit: manifest
+        tuple(
+            path('diann-reports.csv'),
+            path('reports/*'),
+            path('acquisitions.tsv'),
+            emit: manifest
+        )
 
     script:
         def rows = report_pairs.sort { it[0] }.collect { pair ->

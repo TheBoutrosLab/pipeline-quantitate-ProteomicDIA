@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add an optional OpenSWATH quantitation route with target-only input validation, separate target assay selection and decoy generation, separate cohort OSW merging, PyProphet scoring, and inference processes, and TRIC alignment for multi-sample cohorts within each fraction.
+- Select one route with `quantitation_method`, defaulting to DIA-NN, and configure OpenMS commands, PyProphet, and TRIC through separate namespaces.
+- Support nested exact-command OpenMS namespaces and generate a minimal workflow INI from explicit overrides while inheriting native executable defaults.
+- Require identical fraction sets across samples and use one input-CSV sample count to choose direct native feature selection or TRIC for the entire cohort; prepare TRIC inputs only for multi-sample cohorts.
+- Merge all OpenSWATH acquisitions with sample-level run IDs, distinct fraction assay IDs, shared peptide/upstream group confidence identities, and acquisition/fraction provenance tables.
+- Score peak groups once across the cohort and estimate native sample-level and global peptide/protein-group confidence in separate inference processes.
+- Aggregate OpenSWATH precursor quantities across fractions and calculate peptide matrices and protein-group MaxLFQ with the DIA-NN R package while retaining upstream protein groups.
+- Publish cohort reports, matrices, acquisition provenance, native tool diagnostics, and checksums; retain console output through standard Nextflow task logs and add unfractionated, fractionated, and single-acquisition OpenSWATH integration cases.
+
+### Changed
+
+- Group final OpenSWATH reporting cutoffs and normalization under `AggregateOpenSWATHQuantitation`, including feature-selection and TRIC cutoff checks.
+- Match the candidate exporter to the relevant `pyprophet export tsv` CLI options and native defaults; pass pipeline overrides directly without JSON and omit unused transition/IPF/alignment filtering options.
+- Group PyProphet settings under `score`, `infer-peptide`, `infer-protein`, and `export` child namespaces; support explicit negative Boolean switches and configurable candidate-export filters.
+- Document every supported tool namespace in the default configuration, keeping empty optional namespaces as commented blocks.
+- Refactor Python scripts into typed classes for database operations, assay registration, export, selection, and manifest writing; expand calls for readability while retaining compact function definitions and existing CLI/file contracts.
+- Encapsulate SQLite connections, SQL operations, and transaction handling in `OSWDatabase`; pass database objects to assay registration and merge orchestration.
+- Store peptide, protein-group, and gene IDs in one typed `entity_id_map` dictionary with a single `get_entity_id()` method.
+
+### Fixed
+
+- Pass TRIC candidate rows using the shared TSV writer's `rows` argument.
+- Preserve native per-fraction fragment selections, reference intensities, RT, and ion mobility; remove assay-library merge/resplit and forced reference-fragment harmonization.
+- Restore acquisition identity from OSW metadata for fraction-specific TRIC and retain sample/global confidence in the final report; allow distinct fraction transition profiles during aggregation.
+- Remove task-local PyProphet home overrides; the rebuilt image uses an explicit shared DuckDB extension directory.
+- Omit empty optional tool namespaces so Nextflow 24.10 can load defaults before run-specific overrides are merged.
+- Avoid the Nextflow 24.10 variable-tracking error when passing optional OpenSwathWorkflow settings to INI generation.
+- Retain precursors with missing protein annotations through assay preparation, candidate export, and peptide quantitation; exclude them from protein inference and quantities.
+- Guard optional parameter reads and remove redundant value-channel conversions to avoid Nextflow warnings.
+- Point all OpenSWATH integration CSVs to the regenerated overlap-only demultiplexed E. coli fixtures, replacing stale `_indexed-*` paths in the fractionated and single-acquisition cases; inherit native window-assignment defaults.
+
 ## [1.3.2] - 2026-11-20
 
 ### Changed

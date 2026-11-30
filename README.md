@@ -2,7 +2,28 @@
 
 This Nextflow DSL2 pipeline quantifies cohorts of DIA mzML files or Bruker `.d` directories with DIA-NN from the `fcyucn/fragpipe:24.0` image. It accepts either a cohort EasyPQP TSV from `pipeline-generate-ProteomicSpectralLibrary` or a DIA-NN `.speclib`, including a FASTA-predicted `.predicted.speclib`. DIA-NN processes all samples together within each fraction. Unfractionated cohorts retain DIA-NN's native output; an R aggregation step combines reports only for fractionated cohorts.
 
-![Unfractionated and fractionated DIA-NN quantitation workflows](img/flow-diagram.svg?raw=true)
+![Selectable DIA-NN or OpenSWATH quantitation workflows](img/flow-diagram.svg?raw=true)
+
+An alternative OpenSWATH → PyProphet → TRIC route is available with
+`params.quantitation_method = 'OpenSWATH'`. Exactly one quantitation method runs;
+`DIA-NN` remains the default. OpenSWATH validates the target-only cohort library,
+selects target assays and generates decoys per fraction in separate processes.
+One SQLite merger preserves fraction-specific assays and acquisition metadata while
+representing biological samples in the cohort OSW. PyProphet scores peak groups once,
+then estimates sample-level confidence across fractions and cohort-global
+peptide/protein-group confidence. Nested
+`OpenSwathWorkflow`, `OpenSwathAssayGenerator`, and `OpenSwathDecoyGenerator`
+namespaces retain native parameter names; unspecified OpenMS defaults are inherited.
+PyProphet settings use `PyProphet.score`, `PyProphet.'infer-peptide'`,
+`PyProphet.'infer-protein'`, and `PyProphet.export` child namespaces.
+Final reporting cutoffs and normalization belong to `AggregateOpenSWATHQuantitation`.
+All samples must share the same fraction IDs. A single cohort-level sample count
+selects TRIC for multiple samples or best-feature selection for one sample.
+Peptides without protein annotations remain quantifiable and are excluded from
+protein-group inference and quantities. See [OpenSWATH configuration and outputs](docs/openswath.md).
+
+OpenSWATH console output uses the standard Nextflow `.command.*` logs, copied
+under `<log_output_dir>/process-log/`. Native tool diagnostics (the override INI when configured, QC PDFs, and TRIC YAML) are published separately in `output/OpenSWATH/diagnostics/`.
 
 ## How to run
 
@@ -33,6 +54,7 @@ sample_02,/data/sample_02.d
 
 | Parameter | Required | Description |
 | --- | --- | --- |
+| `quantitation_method` | No | `DIA-NN` (default) or `OpenSWATH`; selects exactly one route. |
 | `dataset_id` | Yes | Cohort identifier and output name. |
 | `input_csv` | Yes | Sample, optional fraction, and mzML or Bruker .d mapping. |
 | `library` | Yes | Nonempty EasyPQP `.tsv` or DIA-NN `.speclib`. |

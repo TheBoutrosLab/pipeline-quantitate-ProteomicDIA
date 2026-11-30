@@ -1,16 +1,249 @@
 {
   "default": {
     "split_EasyPQPLibrary": {
-      "cpus": {"min": 1, "fraction": 0.1, "max": 1},
-      "memory": {"min": "2 GB", "fraction": 0.1, "max": "4 GB"}
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "2 GB",
+        "fraction": 0.1,
+        "max": "4 GB"
+      }
     },
-    "write_DIANNReportManifest": {"cpus": {"min": 1, "fraction": 0.1, "max": 1}, "memory": {"min": "1 GB", "fraction": 0.1, "max": "2 GB"}},
-    "aggregate_DIANNQuantitation": {"cpus": {"min": 1, "fraction": 0.1, "max": 1}, "memory": {"min": "4 GB", "fraction": 0.1, "max": "16 GB"}},
+    "write_DIANNReportManifest": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "1 GB",
+        "fraction": 0.1,
+        "max": "2 GB"
+      }
+    },
+    "aggregate_DIANNQuantitation": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "4 GB",
+        "fraction": 0.1,
+        "max": "16 GB"
+      }
+    },
     "quantitate_DIANN": {
-      "cpus": {"min": 8, "fraction": 1.0, "max": 16},
-      "memory": {"min": "64 GB", "fraction": 1.0, "max": "128 GB"},
+      "cpus": {
+        "min": 8,
+        "fraction": 1.0,
+        "max": 16
+      },
+      "memory": {
+        "min": "64 GB",
+        "fraction": 1.0,
+        "max": "128 GB"
+      },
       "retry_strategy": {
-        "memory": {"strategy": "exponential", "operand": 2}
+        "memory": {
+          "strategy": "exponential",
+          "operand": 2
+        }
+      }
+    },
+    "validate_EasyPQPLibrary": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "1 GB",
+        "fraction": 0.1,
+        "max": "2 GB"
+      }
+    },
+    "prepare_OpenSWATHAssayLibrary": {
+      "cpus": {
+        "min": 1,
+        "fraction": 1,
+        "max": 4
+      },
+      "memory": {
+        "min": "4 GB",
+        "fraction": 0.5,
+        "max": "16 GB"
+      }
+    },
+    "generate_OpenSWATHDecoys": {
+      "cpus": {
+        "min": 1,
+        "fraction": 1,
+        "max": 4
+      },
+      "memory": {
+        "min": "4 GB",
+        "fraction": 0.5,
+        "max": "16 GB"
+      }
+    },
+    "quantitate_OpenSWATH": {
+      "cpus": {
+        "min": 1,
+        "fraction": 1,
+        "max": 16
+      },
+      "memory": {
+        "min": "16 GB",
+        "fraction": 0.5,
+        "max": "64 GB"
+      }
+    },
+    "merge_OpenSWATHFeatures": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "4 GB",
+        "fraction": 0.5,
+        "max": "16 GB"
+      }
+    },
+    "score_OpenSWATHPeakGroups": {
+      "cpus": {
+        "min": 1,
+        "fraction": 1,
+        "max": 8
+      },
+      "memory": {
+        "min": "8 GB",
+        "fraction": 0.5,
+        "max": "32 GB"
+      }
+    },
+    "export_OpenSWATHCandidates": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "4 GB",
+        "fraction": 0.5,
+        "max": "16 GB"
+      }
+    },
+    "select_OpenSWATHFeatures": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "4 GB",
+        "fraction": 0.5,
+        "max": "16 GB"
+      }
+    },
+    "align_OpenSWATHFeatures": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "4 GB",
+        "fraction": 0.5,
+        "max": "32 GB"
+      }
+    },
+    "write_OpenSWATHReportManifest": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "1 GB",
+        "fraction": 0.5,
+        "max": "2 GB"
+      }
+    },
+    "aggregate_OpenSWATHQuantitation": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "4 GB",
+        "fraction": 0.5,
+        "max": "16 GB"
+      }
+    },
+    "write_OpenSwathWorkflowINI": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "1 GB",
+        "fraction": 0.1,
+        "max": "2 GB"
+      }
+    },
+    "prepare_TRICInput": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "4 GB",
+        "fraction": 0.5,
+        "max": "16 GB"
+      }
+    },
+    "split_OpenSWATHCandidates": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "4 GB",
+        "fraction": 0.5,
+        "max": "16 GB"
+      }
+    },
+    "infer_OpenSWATHPeptide": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "4 GB",
+        "fraction": 0.5,
+        "max": "16 GB"
+      }
+    },
+    "infer_OpenSWATHProtein": {
+      "cpus": {
+        "min": 1,
+        "fraction": 0.1,
+        "max": 1
+      },
+      "memory": {
+        "min": "4 GB",
+        "fraction": 0.5,
+        "max": "16 GB"
       }
     }
   }

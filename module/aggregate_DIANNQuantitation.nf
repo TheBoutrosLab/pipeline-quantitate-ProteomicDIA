@@ -5,7 +5,11 @@ process aggregate_DIANNQuantitation {
     publishDir path: "${params.output_dir_base}/output/DIA-NN", mode: 'copy'
 
     input:
-        tuple path(report_manifest), path(reports), path(acquisitions)
+        tuple(
+            path(report_manifest),
+            path(reports),
+            path(acquisitions)
+        )
 
     output:
         path("${params.dataset_id}-report.*"), emit: matrices
@@ -15,8 +19,10 @@ process aggregate_DIANNQuantitation {
         """
         set -euo pipefail
         Rscript ${projectDir}/src/AggregateDIANNQuantitation.R \\
-          --manifest ${report_manifest} --acquisitions ${acquisitions} \\
-          --dataset-id ${params.dataset_id} --qvalue ${params['DIA-NN'].qvalue}
+          --manifest ${report_manifest} \\
+          --acquisitions ${acquisitions} \\
+          --dataset-id ${params.dataset_id} \\
+          --qvalue ${params['DIA-NN'].qvalue}
         sha512sum ${params.dataset_id}-report.tsv ${params.dataset_id}-report.*.tsv ${acquisitions} > output.sha512
         """
 }

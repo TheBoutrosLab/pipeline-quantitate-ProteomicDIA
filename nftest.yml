@@ -26,3 +26,18 @@ cases:
     nf_script: main.nf
     nf_config: test/test-integration-DIANN-predicted/test.config
     verbose: true
+  - name: test-integration-OpenSWATH
+    message: Quantify an E. coli cohort with OpenSWATH, PyProphet, and TRIC
+    nf_script: main.nf
+    nf_config: test/test-integration-OpenSWATH/test.config
+    verbose: true
+  - name: test-integration-OpenSWATH-fractionated
+    message: Quantify fraction-specific assays with sample/global inference and TRIC
+    nf_script: main.nf
+    nf_config: test/test-integration-OpenSWATH-fractionated/test.config
+    verbose: true
+  - name: test-integration-OpenSWATH-single
+    message: Quantify one E. coli acquisition using explicit single-run selection
+    nf_script: main.nf
+    nf_config: test/test-integration-OpenSWATH-single/test.config
+    verbose: true
