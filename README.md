@@ -17,6 +17,10 @@ namespaces retain native parameter names; unspecified OpenMS defaults are inheri
 PyProphet settings use `PyProphet.score`, `PyProphet.'infer-peptide'`,
 `PyProphet.'infer-protein'`, and `PyProphet.export` child namespaces.
 Final reporting cutoffs and normalization belong to `AggregateOpenSWATHQuantitation`.
+TRIC-selected quantities retain weaker aligned evidence after global identity filtering;
+raw sample confidence remains reported, and recovery flags and target/decoy selection
+counts explain which observations contributed. Single-sample quantitation retains
+direct confidence filtering. Optional `TRIC.target_fdr` enables native seed calibration.
 All samples must share the same fraction IDs. A single cohort-level sample count
 selects TRIC for multiple samples or best-feature selection for one sample.
 Peptides without protein annotations remain quantifiable and are excluded from

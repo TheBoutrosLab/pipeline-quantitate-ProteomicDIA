@@ -90,9 +90,11 @@ flowchart TD
    `align_OpenSWATHFeatures` runs TRIC within each fraction across samples.
    No raw-signal requantification or intensity imputation is performed.
 10. **Aggregate quantities.** A separate manifest process supplies the fraction
-    reports and acquisition mapping to the R script. It filters by peak-group,
-    sample peptide/group, and global peptide/group q-values; sums observed fraction
-    areas; optionally normalizes sample quantities; and calculates matrices and
+    reports and acquisition mapping to the R script. It keeps TRIC-selected
+    measurements after global peptide/group identity filtering, including weaker
+    observations accepted through alignment. Direct single-sample selection retains
+    strict peak-group and sample/global confidence checks. It sums observed fraction
+    areas, optionally normalizes sample quantities, and calculates matrices and
     protein-group MaxLFQ with the DIA-NN R package. Different fraction fragment
     selections are allowed; fixed upstream protein membership is still checked.
 
@@ -283,9 +285,9 @@ python3 ExportOpenSWATHCandidates.py \
 
 | Parameter | Default | Used by |
 | --- | --- | --- |
-| `qvalue` | `0.01` | Final peak-group filtering; single-sample feature selection; TRIC candidate-cutoff validation. |
-| `peptide_qvalue` | `0.01` | Final sample-level and global peptide confidence filtering. |
-| `protein_qvalue` | `0.01` | Final sample-level and global protein-group confidence filtering. |
+| `qvalue` | `0.01` | Direct peak-group confidence cutoff and single-sample feature selection; identifies weaker TRIC-supported observations without rejecting them. |
+| `peptide_qvalue` | `0.01` | Global peptide identity filter for all routes; also sample-level filtering for direct selection. |
+| `protein_qvalue` | `0.01` | Global protein-group identity filter for assigned peptides; also sample-level filtering for direct selection. |
 | `normalization` | `'none'` | Sample-level normalization after fraction summation; choices `none` and `median`. |
 
 These are independent of the loose candidate-export cutoffs under `PyProphet.export`.
@@ -339,11 +341,30 @@ supply calibrants and an RT transformation together. Only share a transformation
 across runs if valid for all of them; use calibrants for run-specific fitting.
 `openswath_save_chromatograms` retains sqMass files in work directories.
 
-For multi-sample cohorts, TRIC alignment candidates can have q-values up to
-`max_fdr_quality`, which must cover the final reporting cutoff. Single-sample
-selection uses `AggregateOpenSWATHQuantitation.qvalue` directly. The final reporting cutoff is separate
-from TRIC seed confidence. Its default 0.01 excludes weaker selected
-features; explicitly raise it if the analysis intends to report those observations.
+For multi-sample cohorts, TRIC selects a primary cluster (`align_clusterid == 1`)
+using a confident seed and RT matching, with weaker extension candidates limited by
+`TRIC.max_fdr_quality`. Aggregation requires this selection marker and retains
+selected measurements with positive quantities that pass global peptide/protein-group
+identity filters. It does not reject those measurements for failing the direct
+peak-group cutoff or pre-alignment sample-level peptide/protein cutoffs. Original
+q-values remain unchanged and do not become alignment-adjusted confidence estimates.
+For one sample, strict direct peak-group and sample/global identity filters remain.
+
+A selected TRIC observation is marked recovered when it fails any direct-confidence
+check: the peak-group `qvalue`, sample `peptide_qvalue`, or assigned sample
+`protein_qvalue`. This flag describes why the observation can contribute through
+alignment; it does not claim a new significance level. For example, a selected
+peak group with raw q-value 0.03 can contribute with the default 0.01 direct cutoff
+when its global identity passes and TRIC accepts it under `max_fdr_quality = 0.05`.
+
+`TRIC.target_fdr` is optional. A positive value enables native assay-level seed
+calibration across runs; keep `fdr_cutoff` at its native default of 0.01 in that mode.
+A nondefault fixed `fdr_cutoff` cannot be combined with enabled `target_fdr`.
+Omitting `target_fdr` (or using a nonpositive value) retains fixed-cutoff behavior,
+where `max_fdr_quality` must be at least `fdr_cutoff`. Seed calibration does not
+assign corrected q-values to recovered observations or guarantee a particular FDR
+for each quantified matrix cell. Native TRIC alignment statistics remain in its
+process logs, with selected target/decoy counts also summarized by aggregation.
 The default image supports the Python LocalMST implementation and statsmodels
 LOWESS, not TRIC's optional Cython acceleration or R smoothers.
 
@@ -361,6 +382,7 @@ per-fraction reports, candidate TSVs, and optional chromatograms remain intermed
 | `<dataset_id>-report.pg_matrix.tsv` | Protein-group MaxLFQ from the DIA-NN R package |
 | `<dataset_id>-report.coverage.tsv` | Expected sample/fraction combinations, acquisition presence, and observed precursor counts |
 | `<dataset_id>-report.normalization.tsv` | Explicit normalization method and sample factors |
+| `<dataset_id>-report.selection_stats.tsv` | Per-sample/fraction target/decoy counts before removal: selected, directly confident, alignment-supported, passing global identity and quantitation filters, plus quantities |
 | `acquisitions.tsv` | Stable run ID, sample, fraction, and original acquisition path |
 | `diagnostics/` | Generated override INI when configured, PyProphet QC PDFs, and multi-run TRIC YAML diagnostics |
 | `output.sha512` | Checksums of all final files except the checksum file itself |
@@ -381,8 +403,8 @@ group, selected by median normalized quantity across samples. `PG.MaxLFQ` is
 calculated independently from all positive sample-level precursor quantities using
 `diann_maxlfq()`. These are custom estimates, not DIA-NN's native protein values.
 Blank upstream `ProteinId` values are allowed. Those precursors remain in the
-precursor report and peptide matrices, subject to feature and peptide confidence
-cutoffs. They have blank `Protein.Group`/`Protein.Ids`, `NA` protein-group confidence
+precursor report and peptide matrices, subject to the route-specific measurement
+acceptance policy and global peptide identity cutoff. They have blank `Protein.Group`/`Protein.Ids`, `NA` protein-group confidence
 and quantities, and no protein-level reporting cutoff is applied. They are excluded
 from protein-group inference, top-three sums, and MaxLFQ. No placeholder group is
 created. Conflicting upstream assignments for the same precursor or modified
@@ -394,6 +416,11 @@ lowest-q-value contributing acquired feature. `Representative.Run.ID`,
 `Representative.Feature.ID`, and `Representative.Fraction.ID` identify that feature.
 `Representative.Cohort.Feature.ID` links it directly to the merged OSW's `FEATURE.ID`.
 `Fraction.IDs` and `Contributing.Run.IDs` identify all contributing observations.
+`Quantitation.Selection.Method` records `TRIC` or `direct`.
+`Quantitation.Includes.Recovered` flags a precursor quantity containing any weaker
+TRIC-supported observation, and `Recovered.Fraction.Count` counts the contributing
+fractions with such evidence. Directly confident and recovered fraction areas are
+summed identically; neither intensities nor original q-values are reweighted.
 `Library.Fraction.Count` and `Fraction.Coverage.Complete` flag missing quantitation
 from fractions in which that precursor was present in the prepared library.
 `Peptide.Q.Value` and `PG.Q.Value` carry sample-level native PyProphet
@@ -402,9 +429,16 @@ experiment-wide confidence, selecting evidence across that sample's fractions.
 cohort. Sample confidence is consistent across fractions/charges for the same
 sample/entity; global confidence is consistent across all samples. These values
 come from native inference, not a minimum of fraction-specific q-values.
-`Inference.Context` is `sample-experiment-wide; global-cohort`. The peptide and
-protein reporting cutoffs apply to both sample and global estimates. None of
-these q-values estimates uncertainty in the summed intensity itself.
+`Inference.Context` is `sample-experiment-wide; global-cohort`. Global peptide and
+protein-group cutoffs apply to both selection routes. Sample-level cutoffs are
+required for direct selection but remain descriptive for TRIC-selected measurements.
+None of these q-values estimates uncertainty in the summed intensity itself.
+
+Selection diagnostics are calculated on all selected targets and decoys before
+final decoy removal. `Passing.Quantitation.Filters` and `Retained.Quantity` describe
+rows passing identity, quantity, and route-specific acceptance checks, including
+decoys for comparison. Final reports and matrices contain only targets. The counts
+are diagnostic summaries, not new q-values or a calibrated final FDR estimate.
 
 ## Integration cases
 

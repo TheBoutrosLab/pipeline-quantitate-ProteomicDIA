@@ -198,9 +198,6 @@ workflow {
         def selectedReports
         def alignmentDiagnostics = Channel.empty()
         if (cohort.sample_count > 1) {
-            if (params.AggregateOpenSWATHQuantitation.qvalue > params['TRIC'].max_fdr_quality) {
-                error 'TRIC candidate cutoff must cover the reporting cutoff for multi-sample alignment'
-            }
             prepare_TRICInput(candidates)
             align_OpenSWATHFeatures(prepare_TRICInput.out.prepared)
             selectedReports = align_OpenSWATHFeatures.out.aligned

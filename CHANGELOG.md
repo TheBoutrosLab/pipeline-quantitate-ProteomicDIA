@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Record recovered TRIC quantities and contributing fraction counts in the report, and publish target/decoy selection diagnostics before final decoy removal.
+- Expose optional native `TRIC.target_fdr` seed calibration with configuration-level validation against incompatible fixed cutoffs.
 - Add an optional OpenSWATH quantitation route with target-only input validation, separate target assay selection and decoy generation, separate cohort OSW merging, PyProphet scoring, and inference processes, and TRIC alignment for multi-sample cohorts within each fraction.
 - Select one route with `quantitation_method`, defaulting to DIA-NN, and configure OpenMS commands, PyProphet, and TRIC through separate namespaces.
 - Support nested exact-command OpenMS namespaces and generate a minimal workflow INI from explicit overrides while inheriting native executable defaults.
@@ -20,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Group final OpenSWATH reporting cutoffs and normalization under `AggregateOpenSWATHQuantitation`, including feature-selection and TRIC cutoff checks.
+- Group OpenSWATH direct-confidence cutoffs, global identity filters, and normalization under `AggregateOpenSWATHQuantitation`.
 - Match the candidate exporter to the relevant `pyprophet export tsv` CLI options and native defaults; pass pipeline overrides directly without JSON and omit unused transition/IPF/alignment filtering options.
 - Group PyProphet settings under `score`, `infer-peptide`, `infer-protein`, and `export` child namespaces; support explicit negative Boolean switches and configurable candidate-export filters.
 - Document every supported tool namespace in the default configuration, keeping empty optional namespaces as commented blocks.
@@ -30,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Retain TRIC-selected measurements that fail direct confidence cutoffs while enforcing global peptide/protein-group identity filters; preserve strict single-sample filtering and reject missing TRIC selection markers.
 - Pass TRIC candidate rows using the shared TSV writer's `rows` argument.
 - Preserve native per-fraction fragment selections, reference intensities, RT, and ion mobility; remove assay-library merge/resplit and forced reference-fragment harmonization.
 - Restore acquisition identity from OSW metadata for fraction-specific TRIC and retain sample/global confidence in the final report; allow distinct fraction transition profiles during aggregation.

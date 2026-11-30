@@ -97,7 +97,7 @@ OpenSwathDecoyGenerator:
 'TRIC':
   type: Namespace
   required: false
-  help: 'Alignment options with exact feature_alignment.py names'
+  help: 'Native feature_alignment.py options, including optional target_fdr seed calibration'
 docker_image_openms:
   type: String
   required: false
@@ -141,4 +141,4 @@ openswath_save_chromatograms:
 AggregateOpenSWATHQuantitation:
   type: Namespace
   required: false
-  help: 'Final OpenSWATH quantitation settings: qvalue, peptide_qvalue, protein_qvalue, and normalization'
+  help: 'Direct-confidence qvalue, identity peptide/protein qvalue cutoffs, and normalization; TRIC selections retain aligned quantities'

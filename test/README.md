@@ -31,6 +31,18 @@ peptide ID, and every feature links to one acquisition. Sample q-values are shar
 across a sample's fractions; global q-values are shared across samples. These are
 worker-side inspection expectations; no Python test scripts are added.
 
+TRIC reports must contain `align_clusterid`; only primary-cluster observations are
+quantified. A selected target with raw peak-group q-value between the direct cutoff
+and `TRIC.max_fdr_quality` must remain quantified when its global identity passes,
+even if its sample-level confidence fails the direct thresholds. Its original
+confidence values stay unchanged, with `Quantitation.Includes.Recovered = TRUE` and
+a contributing `Recovered.Fraction.Count`. Direct and recovered fraction areas must
+both contribute to summed quantities. The single-sample case retains strict direct
+confidence checks. Inspect `*-report.selection_stats.tsv` for target and decoy counts
+before and after identity/quantitation filters; final reports remain target-only.
+Optional `TRIC.target_fdr` must be accepted with the native default seed cutoff and
+rejected when combined with a nondefault `fdr_cutoff`.
+
 All three cases require the regenerated E. coli mzML fixtures preprocessed with
 ProteoWizard's `--filter "demultiplex optimization=overlap_only"`. The staggered
 acquisitions are demultiplexed before OpenSWATH extraction; no custom

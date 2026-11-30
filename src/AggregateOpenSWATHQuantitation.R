@@ -65,8 +65,9 @@ read_manifests <- function(options) {
 #'
 #' @param entry Manifest row describing this fraction.
 #' @param acquisitions Validated acquisition mapping.
+#' @param use_tric Whether this cohort requires TRIC-selected peak groups.
 #' @return Joined observations; scores still describe individual acquired features.
-read_fraction <- function(entry, acquisitions) {
+read_fraction <- function(entry, acquisitions, use_tric) {
     features <- read_table(entry$report_tsv, c(
         "pipeline_run_id", "native_feature_id", "cohort_feature_id", "id", "transition_group_id",
         "Intensity", "m_score",
@@ -79,7 +80,12 @@ read_fraction <- function(entry, acquisitions) {
         "charge", "protein_group", "decoy", "transition_signature"
     ))
     if (anyDuplicated(assays$transition_group_id)) stop("Duplicate assay ID")
-    if ("align_clusterid" %in% names(features)) features <- features[align_clusterid == "1"]
+    # Cohort size determines the route; a missing TRIC marker must not imply direct selection.
+    if (use_tric) {
+        if (!"align_clusterid" %in% names(features)) stop("TRIC report lacks align_clusterid")
+        features <- features[align_clusterid == "1"]
+    }
+    features[, Selection.Method := if (use_tric) "TRIC" else "direct"]
     if (anyDuplicated(features[, .(run_id, transition_group_id)])) {
         stop("Selected report contains more than one peak per acquisition/assay")
     }
@@ -154,6 +160,54 @@ validate_sample_confidence <- function(observations) {
 }
 
 
+#' Evaluate identity confidence and measurement acceptance without removing decoys.
+#'
+#' TRIC has already selected RT-consistent observations using its seed and extension
+#' criteria. Their original sample-level q-values remain descriptive; reapplying
+#' the direct thresholds here would discard confidence-transfer measurements.
+#'
+#' @param observations Selected observations with native confidence and route labels.
+#' @param options Aggregation cutoffs.
+#' @return Observations annotated with filter decisions and recovery evidence.
+evaluate_quantitation <- function(observations, options) {
+    observations[, Global.Identity.Pass :=
+                     is.finite(Global.Peptide.Q.Value) & Global.Peptide.Q.Value <= options$peptide_qvalue &
+                     (protein_group == "" | (is.finite(Global.PG.Q.Value) &
+                                             Global.PG.Q.Value <= options$protein_qvalue))]
+    observations[, Direct.Confidence.Pass :=
+                     m_score <= options$qvalue & Peptide.Q.Value <= options$peptide_qvalue &
+                     (protein_group == "" | (is.finite(PG.Q.Value) & PG.Q.Value <= options$protein_qvalue))]
+    # Recovery means TRIC accepted a measurement that would fail direct confidence checks.
+    observations[, Quantitation.Includes.Recovered := Selection.Method == "TRIC" & !Direct.Confidence.Pass]
+    observations[, Quantitation.Pass := Global.Identity.Pass & Intensity > 0 &
+                     (Selection.Method == "TRIC" | Direct.Confidence.Pass)]
+    observations
+}
+
+
+#' Count selected and retained observations before final target-only reporting.
+#'
+#' Counts describe the actual selection and reporting filters. They are diagnostics,
+#' not recalculated q-values or a claim of a particular post-alignment FDR.
+#'
+#' @param observations Observations annotated by evaluate_quantitation().
+#' @return Per-sample/fraction target and decoy selection counts and quantities.
+summarize_selection <- function(observations) {
+    summary <- observations[, .(
+        Selected.Peakgroups            = .N,
+        Direct.Confidence.Peakgroups    = sum(Direct.Confidence.Pass),
+        Alignment.Supported.Peakgroups  = sum(Quantitation.Includes.Recovered),
+        Passing.Global.Identity        = sum(Global.Identity.Pass),
+        Passing.Quantitation.Filters   = sum(Quantitation.Pass),
+        Retained.Alignment.Supported   = sum(Quantitation.Includes.Recovered & Quantitation.Pass),
+        Selected.Quantity              = sum(Intensity),
+        Retained.Quantity              = sum(Intensity[Quantitation.Pass])
+    ), by = .(Run = sample_name, Fraction.ID = fraction_id, Selection.Method, Decoy = decoy)]
+    setorder(summary, Run, Fraction.ID, Selection.Method, Decoy)
+    summary
+}
+
+
 #' Check fixed protein membership while allowing fraction-specific fragment profiles.
 #'
 #' @param manifest Fraction-to-assay mappings.
@@ -182,31 +236,34 @@ validate_assays <- function(manifest) {
 
 #' Sum observed fraction areas, keeping the best feature only for descriptive metadata.
 #'
-#' @param observations Selected target features passing the reporting threshold.
+#' @param observations Accepted target features from direct selection or TRIC.
 #' @return One report row per biological sample and precursor.
 aggregate_fractions <- function(observations) {
     setorder(observations, m_score, fraction_id, id)
     quantities <- observations[, .(
-        Precursor.Quantity       = sum(Intensity),
-        Fraction.IDs             = paste(sort(unique(fraction_id)), collapse = ";"),
-        Fraction.Count           = uniqueN(fraction_id),
-        Contributing.Run.IDs      = paste(sort(unique(run_id)), collapse = ";"),
-        Representative.Run.ID    = run_id[1],
-        Representative.Feature.ID = native_feature_id[1],
+        Precursor.Quantity               = sum(Intensity),
+        Fraction.IDs                     = paste(sort(unique(fraction_id)), collapse = ";"),
+        Fraction.Count                   = uniqueN(fraction_id),
+        Quantitation.Selection.Method    = Selection.Method[1],
+        Quantitation.Includes.Recovered  = any(Quantitation.Includes.Recovered),
+        Recovered.Fraction.Count         = uniqueN(fraction_id[Quantitation.Includes.Recovered]),
+        Contributing.Run.IDs             = paste(sort(unique(run_id)), collapse = ";"),
+        Representative.Run.ID            = run_id[1],
+        Representative.Feature.ID        = native_feature_id[1],
         Representative.Cohort.Feature.ID = cohort_feature_id[1],
-        Representative.Fraction.ID = fraction_id[1],
-        Representative.Q.Value   = m_score[1],
-        Peptide.Q.Value           = Peptide.Q.Value[1],
-        PG.Q.Value                = PG.Q.Value[1],
-        Global.Peptide.Q.Value    = Global.Peptide.Q.Value[1],
-        Global.PG.Q.Value         = Global.PG.Q.Value[1],
-        RT                       = if ("RT" %in% names(.SD)) as.numeric(RT[1]) else NA_real_,
-        RT.Start                 = if ("leftWidth" %in% names(.SD)) as.numeric(leftWidth[1]) else NA_real_,
-        RT.Stop                  = if ("rightWidth" %in% names(.SD)) as.numeric(rightWidth[1]) else NA_real_,
-        Protein.Group            = protein_group[1],
-        Modified.Sequence        = modified_sequence[1],
-        Stripped.Sequence        = stripped_sequence[1],
-        Precursor.Charge         = as.integer(charge[1])
+        Representative.Fraction.ID       = fraction_id[1],
+        Representative.Q.Value           = m_score[1],
+        Peptide.Q.Value                  = Peptide.Q.Value[1],
+        PG.Q.Value                       = PG.Q.Value[1],
+        Global.Peptide.Q.Value           = Global.Peptide.Q.Value[1],
+        Global.PG.Q.Value                = Global.PG.Q.Value[1],
+        RT                               = if ("RT" %in% names(.SD)) as.numeric(RT[1]) else NA_real_,
+        RT.Start                         = if ("leftWidth" %in% names(.SD)) as.numeric(leftWidth[1]) else NA_real_,
+        RT.Stop                          = if ("rightWidth" %in% names(.SD)) as.numeric(rightWidth[1]) else NA_real_,
+        Protein.Group                    = protein_group[1],
+        Modified.Sequence                = modified_sequence[1],
+        Stripped.Sequence                = stripped_sequence[1],
+        Precursor.Charge                 = as.integer(charge[1])
     ), by = .(Run = sample_name, Precursor.Id = precursor_id)]
     quantities[, Protein.Ids := Protein.Group]
     quantities[, Inference.Context := "sample-experiment-wide; global-cohort"]
@@ -273,7 +330,7 @@ calculate_protein_quantities <- function(report) {
 
 #' Summarize sample/fraction coverage without manufacturing missing intensities.
 #'
-#' @param observations Confident selected target observations.
+#' @param observations Accepted target observations.
 #' @param acquisitions Validated acquisition mapping.
 #' @return Expected sample/fraction combinations with acquisition and precursor counts.
 calculate_coverage <- function(observations, acquisitions) {
@@ -312,7 +369,7 @@ write_matrix <- function(quantities, identifiers, value, samples, path) {
 
 #' Write reports and matrices from already calculated quantities.
 #'
-#' @param result List containing report, proteins, factors, and coverage.
+#' @param result List containing report, proteins, factors, coverage, and selection diagnostics.
 #' @param prefix Output filename prefix including the hardcoded -report suffix.
 #' @param samples Complete biological-sample list.
 #' @return Invisibly returns NULL.
@@ -331,6 +388,7 @@ write_outputs <- function(result, prefix, samples) {
     }
     fwrite(result$factors, paste0(prefix, ".normalization.tsv"), sep = "\t", na = "NA")
     fwrite(result$coverage, paste0(prefix, ".coverage.tsv"), sep = "\t", na = "NA")
+    fwrite(result$selection, paste0(prefix, ".selection_stats.tsv"), sep = "\t", na = "NA")
     invisible(NULL)
 }
 
@@ -342,18 +400,16 @@ main <- function() {
     options <- parse_arguments(commandArgs(trailingOnly = TRUE))
     manifests <- read_manifests(options)
     expected <- validate_assays(manifests$manifest)
+    use_tric <- uniqueN(manifests$acquisitions$sample_name) > 1L
     observations <- rbindlist(lapply(seq_len(nrow(manifests$manifest)), function(index) {
-        read_fraction(manifests$manifest[index], manifests$acquisitions)
+        read_fraction(manifests$manifest[index], manifests$acquisitions, use_tric)
     }), fill = TRUE)
     validate_global_confidence(observations)
     validate_sample_confidence(observations)
-    observations <- observations[
-        decoy == "0" & m_score <= options$qvalue & Intensity > 0 &
-            Peptide.Q.Value <= options$peptide_qvalue &
-            Global.Peptide.Q.Value <= options$peptide_qvalue &
-            (protein_group == "" | (PG.Q.Value <= options$protein_qvalue &
-                                        Global.PG.Q.Value <= options$protein_qvalue))
-    ]
+    observations <- evaluate_quantitation(observations, options)
+    # Summarize both targets and decoys before producing target-only quantities.
+    selection <- summarize_selection(observations)
+    observations <- observations[decoy == "0" & Quantitation.Pass]
     samples <- sort(unique(manifests$acquisitions$sample_name))
     normalized <- normalize_quantities(aggregate_fractions(observations), samples, options$normalization)
     normalized$report <- merge(normalized$report, expected, by = "Precursor.Id", all.x = TRUE)
@@ -364,7 +420,7 @@ main <- function() {
         Protein.Group == "", NA_character_, "DIA-NN R MaxLFQ; consistent top-3 precursor sums"
     )]
     result <- list(report = report, proteins = proteins, factors = normalized$factors,
-                   coverage = calculate_coverage(observations, manifests$acquisitions))
+                   coverage = calculate_coverage(observations, manifests$acquisitions), selection = selection)
     write_outputs(result, file.path("results", paste0(options$dataset_id, "-report")), samples)
     cat(nrow(report), "sample/precursor rows written; normalization:", options$normalization, "\n")
     invisible(NULL)
