@@ -1,14 +1,87 @@
 @startuml
-left to right direction
-rectangle "EasyPQP cohort library TSV" as library
-rectangle "One DIA mzML per sample" as samples
-rectangle "Prepare EasyPQP library TSV" as prepare
-rectangle "Validate sample manifest" as validate
-rectangle "DIA-NN cohort quantification" as diann
-rectangle "Report, matrices, QC, checksums" as results
-library --> prepare
-samples --> validate
-prepare --> diann
-validate --> diann
-diann --> results
+' Companion process/file map for img/flow-diagram.svg.
+' Exactly one route executes, selected by params.quantitation_method.
+top to bottom direction
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Helvetica
+skinparam ArrowColor #4b6172
+skinparam rectangleBackgroundColor #FFFFFF
+skinparam rectangleBorderColor #7398c7
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #EBF7F2
+skinparam packageBorderColor #A2CBB8
+
+rectangle "Cohort library\nEasyPQP TSV or DIA-NN .speclib" as library #EFF4F8
+rectangle "Sample CSV + acquisitions\nsample_name, path; optional fraction_id" as acquisitions #EFF4F8
+rectangle "validate_EasyPQPLibrary\nValidateEasyPQPLibrary.py\nOpenSWATH only: reject decoys" as validation
+rectangle "split_EasyPQPLibrary\nPrepareEasyPQPLibrary.py" as split
+rectangle "quantitation_method\nSelect exactly one method" as method #EFF4F8
+library --> validation : OpenSWATH: complete cohort TSV
+validation --> split : validated cohort library.tsv
+library --> split : DIA-NN: EasyPQP TSV
+split --> method : fraction library.tsv
+library --> method : .speclib (bypass split)
+acquisitions --> method : mzML / Bruker .d + metadata
+
+package "DIA-NN" #EDF4FD {
+    rectangle "quantitate_DIANN\nDIA-NN; all samples per fraction" as diann
+    rectangle "write_DIANNReportManifest" as dm
+    rectangle "aggregate_DIANNQuantitation\nAggregateDIANNQuantitation.R\nDIA-NN R package / MaxLFQ" as da
+    rectangle "Native DIA-NN output\n<dataset_id>-report*\nacquisitions.tsv, diann.log, output.sha512" as native #FFF8E8
+    rectangle "Combined DIA-NN output\n<dataset_id>-report*\nacquisitions.tsv, fraction logs, output.sha512" as combined #FFF8E8
+    diann --> native : unfractionated: report + matrices
+    diann --> dm : fractionated: fraction report.tsv
+    dm --> da : diann-reports.csv + reports + acquisitions.tsv
+    da --> combined : sample report + matrices + coverage
+}
+
+package "OpenSWATH (EasyPQP TSV only)" {
+    rectangle "prepare_OpenSWATHAssayLibrary\nOpenSwathAssayGenerator\nSelect target transitions per fraction" as os_P
+    rectangle "generate_OpenSWATHDecoys\nOpenSwathDecoyGenerator\nGenerate decoys per fraction" as os_D
+    rectangle "write_OpenSwathWorkflowINI (when configured)\nWriteOpenMSINI.py / pyOpenMS" as os_I
+    rectangle "quantitate_OpenSWATH\nOpenSwathWorkflow\nOne original acquisition per task" as os_Q
+    rectangle "merge_OpenSWATHFeatures\nMergeOpenSWATHFeatures.py / sqlite3\nSample runs; distinct fraction assays; provenance" as os_G
+    rectangle "score_OpenSWATHPeakGroups\nPyProphet score MS2\nOne cohort-wide model" as os_C
+    rectangle "infer_OpenSWATHPeptide\nPyProphet infer peptide\nexperiment-wide + global" as os_IP
+    rectangle "infer_OpenSWATHProtein\nPyProphet infer protein\nexperiment-wide + global" as os_IG
+    rectangle "export_OpenSWATHCandidates\nExportOpenSWATHCandidates.py\nPyProphet reader / writer with optional protein joins" as os_E
+    rectangle "split_OpenSWATHCandidates\nSplitOpenSWATHCandidates.py\nRetain acquisition and confidence metadata" as os_B
+    rectangle "select_OpenSWATHFeatures\nSelectOpenSWATHFeatures.py\nSingle-sample best-feature selection" as os_U
+    rectangle "prepare_TRICInput\nPrepareTRICInput.py\nMulti-sample cohorts only" as os_PRTC
+    rectangle "align_OpenSWATHFeatures\nTRIC feature_alignment.py\nLocalMST + lowess within each fraction" as os_T
+    rectangle "write_OpenSWATHReportManifest\nWriteOpenSWATHReportManifest.py" as os_M
+    rectangle "aggregate_OpenSWATHQuantitation\nAggregateOpenSWATHQuantitation.R\ndata.table + DIA-NN R MaxLFQ" as os_A
+    os_P --> os_D : fraction-targets.pqp + source TSV
+    os_D --> os_Q : fraction-assays.pqp
+    os_I --> os_Q : OpenSwathWorkflow.ini
+    os_Q --> os_G : all acquisition OSWs
+    split --> os_G : source fraction library.tsv
+    acquisitions --> os_G : sample/fraction/acquisition mapping
+    os_G --> os_C : cohort-merged.osw
+    os_C --> os_IP : cohort-scored.osw
+    os_IP --> os_IG : cohort-peptide.osw
+    os_IG --> os_E : cohort-protein.osw
+    os_E --> os_B : cohort-candidates.tsv
+    os_G --> os_B : remapped assay TSVs + acquisition/fraction metadata
+    os_B --> os_PRTC : multiple samples: fraction candidates.tsv + assays.tsv + mapping
+    os_PRTC --> os_T : tric-input/run.tsv + assays.tsv
+    os_B --> os_U : one sample: fraction candidates.tsv + assays.tsv + mapping
+    os_T --> os_M : fraction-aligned.tsv + assays.tsv
+    os_U --> os_M : fraction-selected.tsv + assays.tsv
+    os_M --> os_A : manifest + reports + assays + acquisitions.tsv + diagnostics
+    rectangle "Combined OpenSWATH output\n<dataset_id>-report.tsv + matrices\nacquisitions.tsv, sample/global confidence, coverage, diagnostics, output.sha512" as output #FFF8E8
+    os_A --> output : cohort report + matrices
+}
+method --> diann : DIA-NN: library
+acquisitions --> diann : mzML / supported .d + sample metadata
+method --> os_P : OpenSWATH: fraction library.tsv
+acquisitions --> os_Q : mzML (default) + optional calibration / INI files
+note bottom of method
+  Only the selected method executes.
+  All samples must share the same fraction IDs.
+  One distinct-sample count from input.csv selects the cohort route before processing.
+  Console output is preserved by the standard Nextflow process logger.
+  OpenSWATH Bruker .d input requires an OpenTIMS-enabled image.
+end note
 @enduml

@@ -73,6 +73,9 @@ read_manifests <- function(report_path, acquisition_path) {
         stop("Fraction IDs in report and acquisition manifests differ")
     }
 
+    if (any(acquisitions$sample_name %in% c("Protein.Group", "Protein.Ids", "Protein.Names"))) {
+        stop("Sample name conflicts with a protein-matrix identifier column")
+    }
     acquisitions[, Run.Key := run_key(acquisition)]
     if (anyDuplicated(acquisitions[, .(fraction_id, Run.Key)])) {
         stop("Ambiguous DIA-NN run names")
@@ -355,6 +358,35 @@ calculate_protein_quantities <- function(precursors) {
 }
 
 
+#' Combine available semicolon-separated protein annotations without inventing names.
+#'
+#' @param values Protein IDs or names from native report rows.
+#' @return Sorted unique annotations separated by semicolons.
+combine_protein_annotations <- function(values) {
+    annotations <- trimws(unlist(strsplit(values[!is.na(values)], ";", fixed = TRUE)))
+    paste(sort(unique(annotations[annotations != ""])), collapse = ";")
+}
+
+
+#' Attach protein accessions and available native names to a completed MaxLFQ matrix.
+#'
+#' @param protein_matrix Numeric MaxLFQ matrix with Protein.Group as its identifier.
+#' @param observations Filtered native reports containing upstream annotations.
+#' @return Annotated matrix with identifiers before the biological-sample columns.
+annotate_protein_matrix <- function(protein_matrix, observations) {
+    columns <- intersect(c("Protein.Ids", "Protein.Names"), names(observations))
+    annotations <- copy(observations[Protein.Group != "", c("Protein.Group", columns), with = FALSE])
+    if (!"Protein.Ids" %in% names(annotations)) annotations[, Protein.Ids := Protein.Group]
+    columns <- c("Protein.Ids", intersect("Protein.Names", names(annotations)))
+    annotations <- annotations[, lapply(.SD, combine_protein_annotations),
+                               by = "Protein.Group", .SDcols = columns]
+    result <- merge(annotations, protein_matrix, by = "Protein.Group", all.y = TRUE, sort = FALSE)
+    result[is.na(Protein.Ids) | Protein.Ids == "", Protein.Ids := Protein.Group]
+    setcolorder(result, c("Protein.Group", columns, setdiff(names(protein_matrix), "Protein.Group")))
+    result
+}
+
+
 #' Summarize observed precursor coverage and signal for each sample fraction.
 #'
 #' DIA-NN normalizes runs within each fraction; no further scaling is applied.
@@ -445,7 +477,9 @@ main <- function() {
     write_table(precursor_matrix, paste0(report_prefix, ".pr_matrix.tsv"))
     write_table(modified_matrix, paste0(report_prefix, ".modified_peptide_matrix.tsv"))
     write_table(stripped_matrix, paste0(report_prefix, ".stripped_peptide_matrix.tsv"))
-    write_table(protein_matrix, paste0(report_prefix, ".pg_matrix.tsv"))
+    # Keep annotation columns out of the numeric matrix used to populate report PG.MaxLFQ.
+    annotated_proteins <- annotate_protein_matrix(protein_matrix, observations)
+    write_table(annotated_proteins, paste0(report_prefix, ".pg_matrix.tsv"))
     write_table(coverage, paste0(report_prefix, ".fraction_coverage.tsv"))
     invisible(NULL)
 }

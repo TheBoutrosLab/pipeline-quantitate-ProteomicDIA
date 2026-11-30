@@ -7,7 +7,7 @@ input_csv:
   type: 'Path'
   mode: 'r'
   required: true
-  help: 'CSV requiring sample_name and path columns; extra columns are allowed; one mzML file or Bruker .d directory per sample'
+  help: 'CSV requiring sample_name and path columns; extra columns are allowed; one acquisition per sample/fraction pair; all samples require the same fraction IDs'
 library:
   type: 'Path'
   mode: 'r'
@@ -72,3 +72,73 @@ resource_allocation_profile_tag:
   choices: ['default']
   default: 'default'
   help: 'Process-specific resource allocation profile'
+
+quantitation_method:
+  type: String
+  choices: ['DIA-NN', 'OpenSWATH']
+  required: false
+  help: 'Select one quantitation method; default DIA-NN'
+OpenSwathWorkflow:
+  type: Namespace
+  required: false
+  help: 'OpenSwathWorkflow overrides; nested namespaces map to native INI subsections'
+OpenSwathAssayGenerator:
+  type: Namespace
+  required: false
+  help: 'OpenSwathAssayGenerator overrides with exact native parameter names'
+OpenSwathDecoyGenerator:
+  type: Namespace
+  required: false
+  help: 'OpenSwathDecoyGenerator overrides with exact native parameter names'
+'PyProphet':
+  type: Namespace
+  required: false
+  help: 'PyProphet command namespaces: score, infer-peptide, infer-protein, and export'
+'TRIC':
+  type: Namespace
+  required: false
+  help: 'Native feature_alignment.py options, including optional target_fdr seed calibration'
+docker_image_openms:
+  type: String
+  required: false
+  help: 'Container for openms'
+docker_image_pyprophet:
+  type: String
+  required: false
+  help: 'Container for pyprophet'
+docker_image_msproteomicstools:
+  type: String
+  required: false
+  help: 'Container for msproteomicstools'
+openswath_ini:
+  type: Path
+  mode: r
+  required: false
+  help: 'Optional base OpenSwathWorkflow INI; explicit namespace overrides take precedence'
+openswath_calibrants:
+  type: Path
+  mode: r
+  required: false
+  help: 'Optional staged OpenSWATH calibrants file'
+openswath_rt_norm:
+  type: Path
+  mode: r
+  required: false
+  help: 'Optional staged OpenSWATH rt_norm file'
+openswath_windows:
+  type: Path
+  mode: r
+  required: false
+  help: 'Optional staged OpenSWATH windows file'
+openswath_supports_bruker:
+  type: Bool
+  required: false
+  help: 'OpenSWATH supports_bruker; default false'
+openswath_save_chromatograms:
+  type: Bool
+  required: false
+  help: 'OpenSWATH save_chromatograms; default false'
+AggregateOpenSWATHQuantitation:
+  type: Namespace
+  required: false
+  help: 'Direct-confidence qvalue, identity peptide/protein qvalue cutoffs, and normalization; TRIC selections retain aligned quantities'

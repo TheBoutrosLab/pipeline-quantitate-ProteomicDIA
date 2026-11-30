@@ -9,15 +9,29 @@ process quantitate_DIANN {
     publishDir path: "${params.output_dir_base}/output/DIA-NN", mode: 'copy', enabled: params.library_has_fractions, pattern: "${params.dataset_id}-*-diann.log"
 
     input:
-        tuple val(fraction_id), val(dataset_id), path(references), val(sample_names), path(acquisitions)
+        tuple(
+            val(fraction_id),
+            val(dataset_id),
+            path(references),
+            val(sample_names),
+            path(acquisitions)
+        )
 
     output:
         path("${fraction_id == 'unfractionated' ? dataset_id : dataset_id + '-' + fraction_id}-report*"), emit: native_reports
         path('diann.log'), emit: log
         path("${dataset_id}-${fraction_id}-diann.log"), optional: true, emit: fraction_log
         path('output.sha512'), emit: checksum
-        tuple val(fraction_id), path("${fraction_id == 'unfractionated' ? dataset_id : dataset_id + '-' + fraction_id}-report.tsv"), emit: report_manifest
-        tuple val(fraction_id), path('acquisitions.tsv'), emit: acquisition_manifest
+        tuple(
+            val(fraction_id),
+            path("${fraction_id == 'unfractionated' ? dataset_id : dataset_id + '-' + fraction_id}-report.tsv"),
+            emit: report_manifest
+        )
+        tuple(
+            val(fraction_id),
+            path('acquisitions.tsv'),
+            emit: acquisition_manifest
+        )
 
     script:
         def outputPrefix = fraction_id == 'unfractionated' ? dataset_id : "${dataset_id}-${fraction_id}"

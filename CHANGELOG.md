@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add a selectable OpenSWATH quantitation route alongside DIA-NN, with target-only EasyPQP validation, per-fraction assay selection and decoy generation, and one OpenSwathWorkflow invocation per acquisition.
+- Merge acquisition OSWs with sample-level run IDs, distinct fraction assay IDs, shared peptide/upstream protein-group confidence identities, and acquisition provenance; score once across the cohort and estimate sample-level and global confidence with PyProphet.
+- Align multiple samples with TRIC within each fraction, retain globally confident alignment-supported measurements with recovery flags, and support optional native seed FDR calibration; use direct feature selection for single-sample cohorts.
+- Publish cohort reports and matrices with fraction-specific precursor/peptide quantities, sample-level protein-group MaxLFQ and top-three quantities, acquisition mappings, selection/coverage diagnostics, native QC outputs, and checksums; retain peptides without protein annotations for precursor/peptide quantitation.
+- Configure OpenMS tools through nested exact-command namespaces, PyProphet through subcommand namespaces, and TRIC and R reporting separately; inherit unspecified native defaults and generate an override INI only when configured.
+- Add unfractionated, fractionated, and single-acquisition OpenSWATH integration cases using demultiplexed E. coli fixtures, with configuration/output documentation and an updated workflow diagram.
+
+### Changed
+
+- Require matching fraction sets across all samples and select exactly one quantitation route through `quantitation_method`, defaulting to DIA-NN.
+- Add protein accession annotations to both custom protein-group matrices and retain available native protein names in the DIA-NN aggregation; write missing values as empty TSV fields in both custom routes.
+- Remove the unused EasyPQP preparation module and document both quantitation methods in the README introduction.
+
 ## [1.3.2] - 2026-11-20
 
 ### Changed
