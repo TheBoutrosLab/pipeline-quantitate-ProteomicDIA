@@ -55,7 +55,7 @@ read_manifests <- function(options) {
         stop("Report and acquisition fractions differ")
     }
     reserved <- c("Run", "Protein.Group", "Protein.Ids", "Modified.Sequence", "Stripped.Sequence",
-                  "Precursor.Id", "Precursor.Charge")
+                  "Precursor.Id", "Precursor.Charge", "Fraction.ID")
     if (any(acquisitions$sample_name %in% reserved)) stop("Sample name conflicts with a matrix identifier column")
     list(manifest = manifest, acquisitions = acquisitions)
 }
@@ -178,7 +178,7 @@ evaluate_quantitation <- function(observations, options) {
                      m_score <= options$qvalue & Peptide.Q.Value <= options$peptide_qvalue &
                      (protein_group == "" | (is.finite(PG.Q.Value) & PG.Q.Value <= options$protein_qvalue))]
     # Recovery means TRIC accepted a measurement that would fail direct confidence checks.
-    observations[, Quantitation.Includes.Recovered := Selection.Method == "TRIC" & !Direct.Confidence.Pass]
+    observations[, Quantitation.Recovered := Selection.Method == "TRIC" & !Direct.Confidence.Pass]
     observations[, Quantitation.Pass := Global.Identity.Pass & Intensity > 0 &
                      (Selection.Method == "TRIC" | Direct.Confidence.Pass)]
     observations
@@ -196,10 +196,10 @@ summarize_selection <- function(observations) {
     summary <- observations[, .(
         Selected.Peakgroups            = .N,
         Direct.Confidence.Peakgroups    = sum(Direct.Confidence.Pass),
-        Alignment.Supported.Peakgroups  = sum(Quantitation.Includes.Recovered),
+        Alignment.Supported.Peakgroups  = sum(Quantitation.Recovered),
         Passing.Global.Identity        = sum(Global.Identity.Pass),
         Passing.Quantitation.Filters   = sum(Quantitation.Pass),
-        Retained.Alignment.Supported   = sum(Quantitation.Includes.Recovered & Quantitation.Pass),
+        Retained.Alignment.Supported   = sum(Quantitation.Recovered & Quantitation.Pass),
         Selected.Quantity              = sum(Intensity),
         Retained.Quantity              = sum(Intensity[Quantitation.Pass])
     ), by = .(Run = sample_name, Fraction.ID = fraction_id, Selection.Method, Decoy = decoy)]
@@ -211,14 +211,12 @@ summarize_selection <- function(observations) {
 #' Check fixed protein membership while allowing fraction-specific fragment profiles.
 #'
 #' @param manifest Fraction-to-assay mappings.
-#' @return Library fraction and fragment-profile counts for each chemical precursor.
+#' @return Invisibly returns NULL after validating assay identities and membership.
 validate_assays <- function(manifest) {
     assays <- rbindlist(lapply(seq_len(nrow(manifest)), function(index) {
-        table <- read_table(manifest$assay_tsv[index], c(
-            "transition_group_id", "precursor_id", "decoy", "protein_group", "transition_signature"
+        read_table(manifest$assay_tsv[index], c(
+            "transition_group_id", "precursor_id", "decoy", "protein_group"
         ))
-        table[, fraction_id := manifest$fraction_id[index]]
-        table
     }))
     if (anyDuplicated(assays$transition_group_id)) {
         stop("Precursor assay IDs must be unique across fractions")
@@ -226,57 +224,55 @@ validate_assays <- function(manifest) {
     conflicts <- assays[decoy == "0", .(Groups = uniqueN(protein_group)),
                         by = precursor_id][Groups != 1L]
     if (nrow(conflicts)) stop("Conflicting upstream protein groups across fraction assays")
-    # Assay IDs and selected fragments can differ; precursor_id identifies the chemical precursor.
-    assays[decoy == "0", .(
-        Library.Fraction.Count           = uniqueN(fraction_id),
-        Library.Transition.Profile.Count = uniqueN(transition_signature)
-    ), by = .(Precursor.Id = precursor_id)]
+    invisible(NULL)
 }
 
 
-#' Sum observed fraction areas, keeping the best feature only for descriptive metadata.
+#' Build one report row per sample, fraction, and chemical precursor.
+#'
+#' Fraction-specific measurements remain distinct even when sequence and charge
+#' match. Feature coordinates and confidence describe the actual acquired peak.
 #'
 #' @param observations Accepted target features from direct selection or TRIC.
-#' @return One report row per biological sample and precursor.
-aggregate_fractions <- function(observations) {
-    setorder(observations, m_score, fraction_id, id)
-    quantities <- observations[, .(
-        Precursor.Quantity               = sum(Intensity),
-        Fraction.IDs                     = paste(sort(unique(fraction_id)), collapse = ";"),
-        Fraction.Count                   = uniqueN(fraction_id),
-        Quantitation.Selection.Method    = Selection.Method[1],
-        Quantitation.Includes.Recovered  = any(Quantitation.Includes.Recovered),
-        Recovered.Fraction.Count         = uniqueN(fraction_id[Quantitation.Includes.Recovered]),
-        Contributing.Run.IDs             = paste(sort(unique(run_id)), collapse = ";"),
-        Representative.Run.ID            = run_id[1],
-        Representative.Feature.ID        = native_feature_id[1],
-        Representative.Cohort.Feature.ID = cohort_feature_id[1],
-        Representative.Fraction.ID       = fraction_id[1],
-        Representative.Q.Value           = m_score[1],
-        Peptide.Q.Value                  = Peptide.Q.Value[1],
-        PG.Q.Value                       = PG.Q.Value[1],
-        Global.Peptide.Q.Value           = Global.Peptide.Q.Value[1],
-        Global.PG.Q.Value                = Global.PG.Q.Value[1],
-        RT                               = if ("RT" %in% names(.SD)) as.numeric(RT[1]) else NA_real_,
-        RT.Start                         = if ("leftWidth" %in% names(.SD)) as.numeric(leftWidth[1]) else NA_real_,
-        RT.Stop                          = if ("rightWidth" %in% names(.SD)) as.numeric(rightWidth[1]) else NA_real_,
-        Protein.Group                    = protein_group[1],
-        Modified.Sequence                = modified_sequence[1],
-        Stripped.Sequence                = stripped_sequence[1],
-        Precursor.Charge                 = as.integer(charge[1])
-    ), by = .(Run = sample_name, Precursor.Id = precursor_id)]
-    quantities[, Protein.Ids := Protein.Group]
-    quantities[, Inference.Context := "sample-experiment-wide; global-cohort"]
-    quantities[, Uncombined.Fields.Scope := paste(
-        "Feature metrics from representative acquisition; sample/global confidence from PyProphet"
+#' @return Fraction-specific report without normalization or protein quantities.
+prepare_report <- function(observations) {
+    if (anyDuplicated(observations[, .(sample_name, fraction_id, precursor_id)])) {
+        stop("More than one accepted measurement per sample, fraction, and precursor")
+    }
+    # Optional native coordinates stay missing rather than borrowing another fraction's peak.
+    observations <- copy(observations)
+    for (column in c("RT", "leftWidth", "rightWidth")) {
+        if (!column %in% names(observations)) observations[, (column) := NA_character_]
+    }
+    observations[, .(
+        Run                      = sample_name,
+        Fraction.ID              = fraction_id,
+        Precursor.Id             = precursor_id,
+        Protein.Group            = protein_group,
+        Protein.Ids              = protein_group,
+        Modified.Sequence        = modified_sequence,
+        Stripped.Sequence        = stripped_sequence,
+        Precursor.Charge         = as.integer(charge),
+        Precursor.Quantity       = Intensity,
+        Run.ID                   = run_id,
+        Feature.ID               = native_feature_id,
+        Cohort.Feature.ID        = cohort_feature_id,
+        Q.Value                  = m_score,
+        Peptide.Q.Value          = Peptide.Q.Value,
+        PG.Q.Value               = PG.Q.Value,
+        Global.Peptide.Q.Value   = Global.Peptide.Q.Value,
+        Global.PG.Q.Value        = Global.PG.Q.Value,
+        RT                       = as.numeric(RT),
+        RT.Start                 = as.numeric(leftWidth),
+        RT.Stop                  = as.numeric(rightWidth),
+        Quantitation.Recovered   = Quantitation.Recovered
     )]
-    quantities
 }
 
 
-#' Normalize biological-sample precursor quantities after fraction summation.
+#' Normalize fraction-specific quantities with one factor per biological sample.
 #'
-#' @param report Sample-level precursor areas.
+#' @param report Fraction-specific precursor areas.
 #' @param samples Complete biological-sample list.
 #' @param method Either none or explicit median scaling across samples.
 #' @return Report and recorded multiplicative factors.
@@ -297,11 +293,12 @@ normalize_quantities <- function(report, samples, method) {
 
 #' Calculate protein quantities independently of report writing.
 #'
-#' MaxLFQ uses sample-level normalized precursor quantities and the upstream group.
-#' PG.Quantity/PG.Normalised sum the same top three precursors per group, ranked by
-#' median normalized quantity across samples. These are explicitly custom estimates.
+#' MaxLFQ compares matching fraction/precursor features across biological samples.
+#' PG.Quantity/PG.Normalised sum the same top three fraction-specific features per
+#' group, ranked by median normalized quantity across samples. These are custom
+#' estimates; missing features are not filled or replaced by another fraction.
 #'
-#' @param report Sample-level precursor report.
+#' @param report Fraction-specific precursor report.
 #' @return Protein/sample table containing three protein quantity measures.
 calculate_protein_quantities <- function(report) {
     input <- report[Protein.Group != "" & Precursor.Normalised > 0]
@@ -309,17 +306,22 @@ calculate_protein_quantities <- function(report) {
         return(data.table(Protein.Group = character(), Run = character(), PG.Quantity = numeric(),
                           PG.Normalised = numeric(), PG.MaxLFQ = numeric()))
     }
-    rankings <- input[, .(Rank.Quantity = median(Precursor.Normalised)), by = .(Protein.Group, Precursor.Id)]
-    setorder(rankings, Protein.Group, -Rank.Quantity, Precursor.Id)
+    input <- copy(input)
+    # An internal ID encodes the fraction/precursor pair without changing public Precursor.Id.
+    input[, Quantitation.Feature.ID := as.character(.GRP), by = .(Fraction.ID, Precursor.Id)]
+    rankings <- input[, .(Rank.Quantity = median(Precursor.Normalised)),
+                      by = .(Protein.Group, Fraction.ID, Precursor.Id, Quantitation.Feature.ID)]
+    setorder(rankings, Protein.Group, -Rank.Quantity, Fraction.ID, Precursor.Id)
     selected <- rankings[, head(.SD, 3), by = Protein.Group]
-    top <- merge(input, selected[, .(Protein.Group, Precursor.Id)], by = c("Protein.Group", "Precursor.Id"))
+    top <- merge(input, selected[, .(Protein.Group, Quantitation.Feature.ID)],
+                 by = c("Protein.Group", "Quantitation.Feature.ID"))
     sums <- top[, .(PG.Quantity = sum(Precursor.Quantity), PG.Normalised = sum(Precursor.Normalised)),
                 by = .(Protein.Group, Run)]
     estimates <- diann_maxlfq(
         input,
         sample.header   = "Run",
         group.header    = "Protein.Group",
-        id.header       = "Precursor.Id",
+        id.header       = "Quantitation.Feature.ID",
         quantity.header = "Precursor.Normalised"
     )
     matrix <- as.data.table(estimates, keep.rownames = "Protein.Group")
@@ -362,7 +364,7 @@ write_matrix <- function(quantities, identifiers, value, samples, path) {
     }
     for (sample in setdiff(samples, names(matrix))) matrix[, (sample) := NA_real_]
     setcolorder(matrix, c(identifiers, samples))
-    fwrite(matrix, path, sep = "\t", na = "NA")
+    fwrite(matrix, path, sep = "\t", na = "")
     invisible(NULL)
 }
 
@@ -375,31 +377,43 @@ write_matrix <- function(quantities, identifiers, value, samples, path) {
 #' @return Invisibly returns NULL.
 write_outputs <- function(result, prefix, samples) {
     report <- result$report
-    setorder(report, Run, Precursor.Id)
-    fwrite(report, paste0(prefix, ".tsv"), sep = "\t", na = "NA")
+    columns <- c(
+        "Run", "Protein.Group", "Protein.Ids", "Modified.Sequence", "Stripped.Sequence",
+        "Precursor.Id", "Precursor.Charge", "Precursor.Quantity", "Precursor.Normalised",
+        "PG.Quantity", "PG.Normalised", "PG.MaxLFQ", "Q.Value", "Peptide.Q.Value", "PG.Q.Value",
+        "Global.Peptide.Q.Value", "Global.PG.Q.Value", "RT", "RT.Start", "RT.Stop",
+        "Fraction.ID", "Run.ID", "Feature.ID", "Cohort.Feature.ID", "Quantitation.Recovered"
+    )
+    setcolorder(report, columns)
+    setorder(report, Run, Fraction.ID, Precursor.Id)
+    fwrite(report, paste0(prefix, ".tsv"), sep = "\t", na = "")
     write_matrix(report, c("Protein.Group", "Protein.Ids", "Modified.Sequence", "Stripped.Sequence",
-                           "Precursor.Id", "Precursor.Charge"), "Precursor.Normalised", samples,
+                           "Precursor.Id", "Precursor.Charge", "Fraction.ID"), "Precursor.Normalised", samples,
                  paste0(prefix, ".pr_matrix.tsv"))
-    write_matrix(result$proteins, "Protein.Group", "PG.MaxLFQ", samples, paste0(prefix, ".pg_matrix.tsv"))
+    # Protein.Group already contains the fixed upstream accession membership.
+    proteins <- copy(result$proteins)
+    proteins[, Protein.Ids := Protein.Group]
+    write_matrix(proteins, c("Protein.Group", "Protein.Ids"), "PG.MaxLFQ", samples,
+                 paste0(prefix, ".pg_matrix.tsv"))
     for (sequence in c("Modified.Sequence", "Stripped.Sequence")) {
-        peptides <- report[, .(Quantity = sum(Precursor.Normalised)), by = c("Run", sequence)]
+        peptides <- report[, .(Quantity = sum(Precursor.Normalised)), by = c("Run", "Fraction.ID", sequence)]
         suffix <- if (sequence == "Modified.Sequence") ".modified_peptide_matrix.tsv" else ".peptide_matrix.tsv"
-        write_matrix(peptides, sequence, "Quantity", samples, paste0(prefix, suffix))
+        write_matrix(peptides, c(sequence, "Fraction.ID"), "Quantity", samples, paste0(prefix, suffix))
     }
-    fwrite(result$factors, paste0(prefix, ".normalization.tsv"), sep = "\t", na = "NA")
-    fwrite(result$coverage, paste0(prefix, ".coverage.tsv"), sep = "\t", na = "NA")
-    fwrite(result$selection, paste0(prefix, ".selection_stats.tsv"), sep = "\t", na = "NA")
+    fwrite(result$factors, paste0(prefix, ".normalization.tsv"), sep = "\t", na = "")
+    fwrite(result$coverage, paste0(prefix, ".coverage.tsv"), sep = "\t", na = "")
+    fwrite(result$selection, paste0(prefix, ".selection_stats.tsv"), sep = "\t", na = "")
     invisible(NULL)
 }
 
 
-#' Run fraction aggregation and protein quantitation.
+#' Retain fraction-specific measurements and calculate sample-level protein quantities.
 #'
 #' @return Invisibly returns NULL after writing the cohort outputs.
 main <- function() {
     options <- parse_arguments(commandArgs(trailingOnly = TRUE))
     manifests <- read_manifests(options)
-    expected <- validate_assays(manifests$manifest)
+    validate_assays(manifests$manifest)
     use_tric <- uniqueN(manifests$acquisitions$sample_name) > 1L
     observations <- rbindlist(lapply(seq_len(nrow(manifests$manifest)), function(index) {
         read_fraction(manifests$manifest[index], manifests$acquisitions, use_tric)
@@ -411,18 +425,13 @@ main <- function() {
     selection <- summarize_selection(observations)
     observations <- observations[decoy == "0" & Quantitation.Pass]
     samples <- sort(unique(manifests$acquisitions$sample_name))
-    normalized <- normalize_quantities(aggregate_fractions(observations), samples, options$normalization)
-    normalized$report <- merge(normalized$report, expected, by = "Precursor.Id", all.x = TRUE)
-    normalized$report[, Fraction.Coverage.Complete := Fraction.Count == Library.Fraction.Count]
+    normalized <- normalize_quantities(prepare_report(observations), samples, options$normalization)
     proteins <- calculate_protein_quantities(normalized$report)
     report <- merge(normalized$report, proteins, by = c("Protein.Group", "Run"), all.x = TRUE, sort = FALSE)
-    report[, Protein.Quantitation.Method := fifelse(
-        Protein.Group == "", NA_character_, "DIA-NN R MaxLFQ; consistent top-3 precursor sums"
-    )]
     result <- list(report = report, proteins = proteins, factors = normalized$factors,
                    coverage = calculate_coverage(observations, manifests$acquisitions), selection = selection)
     write_outputs(result, file.path("results", paste0(options$dataset_id, "-report")), samples)
-    cat(nrow(report), "sample/precursor rows written; normalization:", options$normalization, "\n")
+    cat(nrow(report), "sample/fraction/precursor rows written; normalization:", options$normalization, "\n")
     invisible(NULL)
 }
 

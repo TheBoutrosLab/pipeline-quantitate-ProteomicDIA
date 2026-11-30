@@ -93,10 +93,12 @@ flowchart TD
     reports and acquisition mapping to the R script. It keeps TRIC-selected
     measurements after global peptide/group identity filtering, including weaker
     observations accepted through alignment. Direct single-sample selection retains
-    strict peak-group and sample/global confidence checks. It sums observed fraction
-    areas, optionally normalizes sample quantities, and calculates matrices and
-    protein-group MaxLFQ with the DIA-NN R package. Different fraction fragment
-    selections are allowed; fixed upstream protein membership is still checked.
+    strict peak-group and sample/global confidence checks. Each measurement remains
+    a separate sample/fraction/precursor row in the report and precursor matrix.
+    The script optionally normalizes these quantities and calculates sample-level
+    protein-group MaxLFQ with fraction-specific feature IDs using the DIA-NN R
+    package. Different fraction fragment selections are allowed; fixed upstream
+    protein membership is still checked.
 
 ## OSW identities and fraction metadata
 
@@ -288,7 +290,7 @@ python3 ExportOpenSWATHCandidates.py \
 | `qvalue` | `0.01` | Direct peak-group confidence cutoff and single-sample feature selection; identifies weaker TRIC-supported observations without rejecting them. |
 | `peptide_qvalue` | `0.01` | Global peptide identity filter for all routes; also sample-level filtering for direct selection. |
 | `protein_qvalue` | `0.01` | Global protein-group identity filter for assigned peptides; also sample-level filtering for direct selection. |
-| `normalization` | `'none'` | Sample-level normalization after fraction summation; choices `none` and `median`. |
+| `normalization` | `'none'` | One factor per sample applied to fraction-specific measurements; choices `none` and `median`. |
 
 These are independent of the loose candidate-export cutoffs under `PyProphet.export`.
 Move the former top-level `openswath_report_qvalue`, `openswath_peptide_qvalue`,
@@ -375,11 +377,11 @@ per-fraction reports, candidate TSVs, and optional chromatograms remain intermed
 
 | File | Content |
 | --- | --- |
-| `<dataset_id>-report.tsv` | One row per sample and precursor; raw/normalized areas, protein quantities, representative feature metadata, sample/global peptide/group confidence, and fraction provenance |
-| `<dataset_id>-report.pr_matrix.tsv` | Normalized precursor quantities |
-| `<dataset_id>-report.modified_peptide_matrix.tsv` | Sum of precursor charge states for each modified sequence |
-| `<dataset_id>-report.peptide_matrix.tsv` | Sum across charges and modifications for each stripped sequence |
-| `<dataset_id>-report.pg_matrix.tsv` | Protein-group MaxLFQ from the DIA-NN R package |
+| `<dataset_id>-report.tsv` | One row per sample, fraction, and precursor; actual feature quantities, coordinates, provenance, recovery flag, sample/global confidence, and sample-level protein quantities |
+| `<dataset_id>-report.pr_matrix.tsv` | Normalized quantities with separate rows for each fraction/precursor pair |
+| `<dataset_id>-report.modified_peptide_matrix.tsv` | Sum of precursor charge states for each modified sequence within each fraction |
+| `<dataset_id>-report.peptide_matrix.tsv` | Sum across charges and modifications for each stripped sequence within each fraction |
+| `<dataset_id>-report.pg_matrix.tsv` | Protein-group MaxLFQ from the DIA-NN R package, with `Protein.Group` and `Protein.Ids` identifiers |
 | `<dataset_id>-report.coverage.tsv` | Expected sample/fraction combinations, acquisition presence, and observed precursor counts |
 | `<dataset_id>-report.normalization.tsv` | Explicit normalization method and sample factors |
 | `<dataset_id>-report.selection_stats.tsv` | Per-sample/fraction target/decoy counts before removal: selected, directly confident, alignment-supported, passing global identity and quantitation filters, plus quantities |
@@ -387,52 +389,98 @@ per-fraction reports, candidate TSVs, and optional chromatograms remain intermed
 | `diagnostics/` | Generated override INI when configured, PyProphet QC PDFs, and multi-run TRIC YAML diagnostics |
 | `output.sha512` | Checksums of all final files except the checksum file itself |
 
-`Precursor.Quantity` sums selected MS2 feature areas across observed fractions.
-Each fraction retains its own selected fragments and reference intensities.
-Aggregation requires consistent upstream protein groups, rather than identical
-transition signatures. `Library.Transition.Profile.Count` records how many
-selected-fragment profiles contribute to the library's chemical precursor.
-These summed native feature areas are custom cross-fraction quantities; no
-fragment-intensity harmonization is performed. Entirely missing observations remain NA.
-`Precursor.Normalised` equals raw quantity by default. Optional median normalization
-scales biological samples after fraction summation and records each factor; it does
-not force separate fractions to have the same intensity distribution.
+`Precursor.Quantity` is the selected MS2 feature area for one sample, fraction,
+and precursor. Measurements from different fractions are never summed into one
+precursor quantity, even when their sequence and charge match. The report key is
+`Run`, `Fraction.ID`, and `Precursor.Id`; `Precursor.Id` retains its chemical
+`PEPTIDE/2` format. Each fraction retains its own selected fragments and reference
+intensities. Fixed upstream protein membership is validated across fractions;
+different transition profiles are allowed. Missing sample/fraction measurements
+remain absent from the report and missing in matrices, without zero filling or substitution.
+Missing values are stored as `NA` in R and written as empty TSV fields, matching
+the custom DIA-NN writer.
 
-`PG.Quantity` and `PG.Normalised` sum the same top three precursors per upstream
-group, selected by median normalized quantity across samples. `PG.MaxLFQ` is
-calculated independently from all positive sample-level precursor quantities using
-`diann_maxlfq()`. These are custom estimates, not DIA-NN's native protein values.
+`Precursor.Normalised` equals raw quantity by default. Optional median normalization
+computes each sample's median over its positive fraction-specific measurements and
+scales it to the median of sample medians. The resulting single factor is applied
+to all that sample's fractions and recorded in `.normalization.tsv`. This scaling
+does not equalize fractions separately or implement MaxQuant's delayed normalization;
+its factors can depend on which measurements are observed.
+
+`PG.Quantity` and `PG.Normalised` sum the same top three fraction-specific features
+per upstream group, selected by median normalized quantity across samples, with
+fraction and precursor IDs breaking ties. Only observed selected features contribute;
+missing features are not replaced by another fraction or a sample-specific alternative.
+These top-three sums can still vary with missing measurements and are custom estimates.
+`PG.MaxLFQ` uses all positive normalized fraction-specific features. An internal ID
+represents each `(Fraction.ID, Precursor.Id)` pair, so `diann_maxlfq()` compares the
+same fraction/precursor across samples while keeping biological samples as columns.
+The internal ID is not published and does not change `Precursor.Id`. Protein quantities
+are sample-level estimates repeated on each corresponding fraction/precursor report
+row; `.pg_matrix.tsv` contains one row per upstream protein group, with
+`Protein.Group` and `Protein.Ids` followed by sample columns. The accession membership
+comes from the upstream group; protein names are not available in the current
+OpenSWATH annotation mapping and are not fabricated. These are custom
+estimates, not DIA-NN's native protein values. Both precursor and peptide matrices
+include `Fraction.ID` as a row identifier; peptide sums stay within their fraction.
 Blank upstream `ProteinId` values are allowed. Those precursors remain in the
 precursor report and peptide matrices, subject to the route-specific measurement
-acceptance policy and global peptide identity cutoff. They have blank `Protein.Group`/`Protein.Ids`, `NA` protein-group confidence
-and quantities, and no protein-level reporting cutoff is applied. They are excluded
+acceptance policy and global peptide identity cutoff. They have blank `Protein.Group`/`Protein.Ids`, missing protein-group confidence
+and quantities (empty TSV fields), and no protein-level reporting cutoff is applied. They are excluded
 from protein-group inference, top-three sums, and MaxLFQ. No placeholder group is
 created. Conflicting upstream assignments for the same precursor or modified
 peptide remain an error.
 
-Report fields use familiar DIA-NN quantity and identity names, but confidence fields
-retain their meaning: `Representative.Q.Value`, RT, and boundaries describe the
-lowest-q-value contributing acquired feature. `Representative.Run.ID`,
-`Representative.Feature.ID`, and `Representative.Fraction.ID` identify that feature.
-`Representative.Cohort.Feature.ID` links it directly to the merged OSW's `FEATURE.ID`.
-`Fraction.IDs` and `Contributing.Run.IDs` identify all contributing observations.
-`Quantitation.Selection.Method` records `TRIC` or `direct`.
-`Quantitation.Includes.Recovered` flags a precursor quantity containing any weaker
-TRIC-supported observation, and `Recovered.Fraction.Count` counts the contributing
-fractions with such evidence. Directly confident and recovered fraction areas are
-summed identically; neither intensities nor original q-values are reweighted.
-`Library.Fraction.Count` and `Fraction.Coverage.Complete` flag missing quantitation
-from fractions in which that precursor was present in the prepared library.
+The report contains these 25 columns in this order:
+
+```text
+Run
+Protein.Group
+Protein.Ids
+Modified.Sequence
+Stripped.Sequence
+Precursor.Id
+Precursor.Charge
+Precursor.Quantity
+Precursor.Normalised
+PG.Quantity
+PG.Normalised
+PG.MaxLFQ
+Q.Value
+Peptide.Q.Value
+PG.Q.Value
+Global.Peptide.Q.Value
+Global.PG.Q.Value
+RT
+RT.Start
+RT.Stop
+Fraction.ID
+Run.ID
+Feature.ID
+Cohort.Feature.ID
+Quantitation.Recovered
+```
+
+`Q.Value`, RT, and boundaries describe the actual acquired feature in that row.
+`Run.ID` is the stable pipeline acquisition ID, matching `run_id` in
+`acquisitions.tsv`; it is distinct from the merged OSW's sample-level `RUN.ID`.
+`Feature.ID` is the original acquisition's feature ID, and `Cohort.Feature.ID`
+links directly to the merged OSW's `FEATURE.ID`. IDs remain strings to preserve
+64-bit precision. `Quantitation.Recovered` is true when TRIC accepted this particular
+measurement despite failing direct confidence checks. Areas and q-values are not
+reweighted. No representative-feature fields, cross-fraction precursor counts,
+coverage flags, or constant method descriptions are included in the report.
+Acquisition coverage and selection diagnostics remain separate files.
+
 `Peptide.Q.Value` and `PG.Q.Value` carry sample-level native PyProphet
 experiment-wide confidence, selecting evidence across that sample's fractions.
 `Global.Peptide.Q.Value` and `Global.PG.Q.Value` carry global confidence for the
 cohort. Sample confidence is consistent across fractions/charges for the same
 sample/entity; global confidence is consistent across all samples. These values
-come from native inference, not a minimum of fraction-specific q-values.
-`Inference.Context` is `sample-experiment-wide; global-cohort`. Global peptide and
-protein-group cutoffs apply to both selection routes. Sample-level cutoffs are
-required for direct selection but remain descriptive for TRIC-selected measurements.
-None of these q-values estimates uncertainty in the summed intensity itself.
+come from native inference, not a minimum of fraction-specific q-values. Global
+peptide and protein-group cutoffs apply to both selection routes. Sample-level
+cutoffs are required for direct selection but remain descriptive for TRIC-selected
+measurements. None of these q-values estimates uncertainty in the intensity itself.
 
 Selection diagnostics are calculated on all selected targets and decoys before
 final decoy removal. `Passing.Quantitation.Filters` and `Retained.Quantity` describe

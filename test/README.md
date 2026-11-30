@@ -18,7 +18,7 @@ The HeLa case also checks that DIA-NN accepts the staged EasyPQP library without
 The `test-integration-OpenSWATH`, `test-integration-OpenSWATH-fractionated`, and
 `test-integration-OpenSWATH-single` cases reuse the E. coli acquisitions and libraries.
 They select `quantitation_method = 'OpenSWATH'` and exercise multi-run TRIC alignment,
-fraction aggregation, and the single-acquisition selection path, respectively.
+fraction-specific quantitation, and the single-acquisition selection path, respectively.
 All three use the custom SQLite OSW merger, a single cohort-wide scoring pass,
 and native sample-level plus global peptide/upstream protein-group inference.
 The fractionated case exercises distinct fraction assay IDs, sample-level run IDs,
@@ -35,13 +35,28 @@ TRIC reports must contain `align_clusterid`; only primary-cluster observations a
 quantified. A selected target with raw peak-group q-value between the direct cutoff
 and `TRIC.max_fdr_quality` must remain quantified when its global identity passes,
 even if its sample-level confidence fails the direct thresholds. Its original
-confidence values stay unchanged, with `Quantitation.Includes.Recovered = TRUE` and
-a contributing `Recovered.Fraction.Count`. Direct and recovered fraction areas must
-both contribute to summed quantities. The single-sample case retains strict direct
+confidence values stay unchanged, with `Quantitation.Recovered = TRUE` on that
+sample/fraction/precursor row. Direct and recovered measurements stay separate
+across fractions. The single-sample case retains strict direct
 confidence checks. Inspect `*-report.selection_stats.tsv` for target and decoy counts
 before and after identity/quantitation filters; final reports remain target-only.
 Optional `TRIC.target_fdr` must be accepted with the native default seed cutoff and
 rejected when combined with a nondefault `fdr_cutoff`.
+
+The fractionated report must have unique `(Run, Fraction.ID, Precursor.Id)` rows
+and retain the original `PEPTIDE/2` precursor format. The same precursor in two
+fractions must have separate quantities, original feature IDs, q-values, and RTs.
+The report has the 25 columns documented in `docs/openswath.md`; former representative
+fields, cross-fraction counts/coverage flags, and constant method columns are absent.
+Precursor and both peptide matrices must include `Fraction.ID`, with missing
+sample/fraction measurements written as empty fields (`NA` in R). Peptide summation stays within
+each fraction. MaxLFQ must use distinct internal IDs for each fraction/precursor
+pair and produce one protein-group quantity per sample. Top-three protein sums
+select fraction-specific features consistently across samples. Both custom protein
+matrices must include `Protein.Group` and `Protein.Ids` before sample columns;
+the DIA-NN aggregation also retains `Protein.Names` when available. Inspect missing
+quantities in raw TSVs as empty fields, with no literal `NA` placeholders. These are
+worker-side inspection expectations, not locally executed tests.
 
 All three cases require the regenerated E. coli mzML fixtures preprocessed with
 ProteoWizard's `--filter "demultiplex optimization=overlap_only"`. The staggered

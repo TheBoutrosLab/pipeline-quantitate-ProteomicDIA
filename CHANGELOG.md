@@ -9,39 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Record recovered TRIC quantities and contributing fraction counts in the report, and publish target/decoy selection diagnostics before final decoy removal.
-- Expose optional native `TRIC.target_fdr` seed calibration with configuration-level validation against incompatible fixed cutoffs.
-- Add an optional OpenSWATH quantitation route with target-only input validation, separate target assay selection and decoy generation, separate cohort OSW merging, PyProphet scoring, and inference processes, and TRIC alignment for multi-sample cohorts within each fraction.
-- Select one route with `quantitation_method`, defaulting to DIA-NN, and configure OpenMS commands, PyProphet, and TRIC through separate namespaces.
-- Support nested exact-command OpenMS namespaces and generate a minimal workflow INI from explicit overrides while inheriting native executable defaults.
-- Require identical fraction sets across samples and use one input-CSV sample count to choose direct native feature selection or TRIC for the entire cohort; prepare TRIC inputs only for multi-sample cohorts.
-- Merge all OpenSWATH acquisitions with sample-level run IDs, distinct fraction assay IDs, shared peptide/upstream group confidence identities, and acquisition/fraction provenance tables.
-- Score peak groups once across the cohort and estimate native sample-level and global peptide/protein-group confidence in separate inference processes.
-- Aggregate OpenSWATH precursor quantities across fractions and calculate peptide matrices and protein-group MaxLFQ with the DIA-NN R package while retaining upstream protein groups.
-- Publish cohort reports, matrices, acquisition provenance, native tool diagnostics, and checksums; retain console output through standard Nextflow task logs and add unfractionated, fractionated, and single-acquisition OpenSWATH integration cases.
+- Add a selectable OpenSWATH quantitation route alongside DIA-NN, with target-only EasyPQP validation, per-fraction assay selection and decoy generation, and one OpenSwathWorkflow invocation per acquisition.
+- Merge acquisition OSWs with sample-level run IDs, distinct fraction assay IDs, shared peptide/upstream protein-group confidence identities, and acquisition provenance; score once across the cohort and estimate sample-level and global confidence with PyProphet.
+- Align multiple samples with TRIC within each fraction, retain globally confident alignment-supported measurements with recovery flags, and support optional native seed FDR calibration; use direct feature selection for single-sample cohorts.
+- Publish cohort reports and matrices with fraction-specific precursor/peptide quantities, sample-level protein-group MaxLFQ and top-three quantities, acquisition mappings, selection/coverage diagnostics, native QC outputs, and checksums; retain peptides without protein annotations for precursor/peptide quantitation.
+- Configure OpenMS tools through nested exact-command namespaces, PyProphet through subcommand namespaces, and TRIC and R reporting separately; inherit unspecified native defaults and generate an override INI only when configured.
+- Add unfractionated, fractionated, and single-acquisition OpenSWATH integration cases using demultiplexed E. coli fixtures, with configuration/output documentation and an updated workflow diagram.
 
 ### Changed
 
-- Group OpenSWATH direct-confidence cutoffs, global identity filters, and normalization under `AggregateOpenSWATHQuantitation`.
-- Match the candidate exporter to the relevant `pyprophet export tsv` CLI options and native defaults; pass pipeline overrides directly without JSON and omit unused transition/IPF/alignment filtering options.
-- Group PyProphet settings under `score`, `infer-peptide`, `infer-protein`, and `export` child namespaces; support explicit negative Boolean switches and configurable candidate-export filters.
-- Document every supported tool namespace in the default configuration, keeping empty optional namespaces as commented blocks.
-- Refactor Python scripts into typed classes for database operations, assay registration, export, selection, and manifest writing; expand calls for readability while retaining compact function definitions and existing CLI/file contracts.
-- Encapsulate SQLite connections, SQL operations, and transaction handling in `OSWDatabase`; pass database objects to assay registration and merge orchestration.
-- Store peptide, protein-group, and gene IDs in one typed `entity_id_map` dictionary with a single `get_entity_id()` method.
-
-### Fixed
-
-- Retain TRIC-selected measurements that fail direct confidence cutoffs while enforcing global peptide/protein-group identity filters; preserve strict single-sample filtering and reject missing TRIC selection markers.
-- Pass TRIC candidate rows using the shared TSV writer's `rows` argument.
-- Preserve native per-fraction fragment selections, reference intensities, RT, and ion mobility; remove assay-library merge/resplit and forced reference-fragment harmonization.
-- Restore acquisition identity from OSW metadata for fraction-specific TRIC and retain sample/global confidence in the final report; allow distinct fraction transition profiles during aggregation.
-- Remove task-local PyProphet home overrides; the rebuilt image uses an explicit shared DuckDB extension directory.
-- Omit empty optional tool namespaces so Nextflow 24.10 can load defaults before run-specific overrides are merged.
-- Avoid the Nextflow 24.10 variable-tracking error when passing optional OpenSwathWorkflow settings to INI generation.
-- Retain precursors with missing protein annotations through assay preparation, candidate export, and peptide quantitation; exclude them from protein inference and quantities.
-- Guard optional parameter reads and remove redundant value-channel conversions to avoid Nextflow warnings.
-- Point all OpenSWATH integration CSVs to the regenerated overlap-only demultiplexed E. coli fixtures, replacing stale `_indexed-*` paths in the fractionated and single-acquisition cases; inherit native window-assignment defaults.
+- Require matching fraction sets across all samples and select exactly one quantitation route through `quantitation_method`, defaulting to DIA-NN.
+- Add protein accession annotations to both custom protein-group matrices and retain available native protein names in the DIA-NN aggregation; write missing values as empty TSV fields in both custom routes.
+- Remove the unused EasyPQP preparation module and document both quantitation methods in the README introduction.
 
 ## [1.3.2] - 2026-11-20
 
