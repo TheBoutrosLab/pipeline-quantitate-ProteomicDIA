@@ -82,7 +82,7 @@
     <li><a href="." class="icon icon-home" aria-label="Docs"></a></li>
       <li class="breadcrumb-item active">Home</li>
     <li class="wy-breadcrumbs-aside">
-          <a href="https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/blob/69d56ac4505e9e32095262fbc5c5f57126885cdf/README.md" class="icon icon-github"> Edit on GitHub</a>
+          <a href="https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/blob/650165888783670a531d2f50c3ce49ed7c27d567/README.md" class="icon icon-github"> Edit on GitHub</a>
     </li>
   </ul>
   <hr/>
@@ -91,8 +91,39 @@
             <div class="section" itemprop="articleBody">
               
                 <h1 id="quantitate-proteomic-dia">Quantitate Proteomic DIA</h1>
-<p>This Nextflow DSL2 pipeline quantifies cohorts of DIA mzML files or Bruker <code>.d</code> directories with DIA-NN from the <code>fcyucn/fragpipe:24.0</code> image. It accepts either a cohort EasyPQP TSV from <code>pipeline-generate-ProteomicSpectralLibrary</code> or a DIA-NN <code>.speclib</code>, including a FASTA-predicted <code>.predicted.speclib</code>. DIA-NN processes all samples together within each fraction. Unfractionated cohorts retain DIA-NN's native output; an R aggregation step combines reports only for fractionated cohorts.</p>
-<p><img alt="Unfractionated and fractionated DIA-NN quantitation workflows" src="img/flow-diagram.svg?raw=true" /></p>
+<p>This Nextflow DSL2 pipeline quantifies DIA cohorts using one selected method: DIA-NN (default), or OpenSWATH with PyProphet, TRIC, and protein-group MaxLFQ from the DIA-NN R package. Both routes accept a cohort EasyPQP TSV from <code>pipeline-generate-ProteomicSpectralLibrary</code> and support unfractionated and fractionated cohorts. DIA-NN also accepts Bruker <code>.d</code> acquisitions and DIA-NN <code>.speclib</code> libraries, including FASTA-predicted <code>.predicted.speclib</code> files.</p>
+<p><img alt="Selectable DIA-NN or OpenSWATH quantitation workflows" src="img/flow-diagram.svg?raw=true" /></p>
+<p>An alternative OpenSWATH → PyProphet → TRIC route is available with
+<code>params.quantitation_method = 'OpenSWATH'</code>. Exactly one quantitation method runs;
+<code>DIA-NN</code> remains the default. OpenSWATH validates the target-only cohort library,
+selects target assays and generates decoys per fraction in separate processes.
+One SQLite merger preserves fraction-specific assays and acquisition metadata while
+representing biological samples in the cohort OSW. PyProphet scores peak groups once,
+then estimates sample-level confidence across fractions and cohort-global
+peptide/protein-group confidence. Nested
+<code>OpenSwathWorkflow</code>, <code>OpenSwathAssayGenerator</code>, and <code>OpenSwathDecoyGenerator</code>
+namespaces retain native parameter names; unspecified OpenMS defaults are inherited.
+PyProphet settings use <code>PyProphet.score</code>, <code>PyProphet.'infer-peptide'</code>,
+<code>PyProphet.'infer-protein'</code>, and <code>PyProphet.export</code> child namespaces.
+Final reporting cutoffs and normalization belong to <code>AggregateOpenSWATHQuantitation</code>.
+TRIC-selected quantities retain weaker aligned evidence after global identity filtering;
+raw sample confidence remains reported, and recovery flags and target/decoy selection
+counts explain which observations contributed. Single-sample quantitation retains
+direct confidence filtering. Optional <code>TRIC.target_fdr</code> enables native seed calibration.
+OpenSWATH reports retain one row per sample, fraction, and precursor, with the
+chemical <code>Precursor.Id</code> unchanged. Precursor and peptide matrices keep fractions
+separate, and sample-level protein MaxLFQ uses fraction-specific features.
+All samples must share the same fraction IDs. A single cohort-level sample count
+selects TRIC for multiple samples or best-feature selection for one sample.
+Peptides without protein annotations remain quantifiable and are excluded from
+protein-group inference and quantities. See <a href="openswath/">OpenSWATH configuration and outputs</a>.</p>
+<p>OpenSWATH console output uses the standard Nextflow <code>.command.*</code> logs, copied
+under <code>&lt;log_output_dir&gt;/process-log/</code>. Native tool diagnostics (the override INI when configured, QC PDFs, and TRIC YAML) are published separately in <code>output/OpenSWATH/diagnostics/</code>.</p>
+<p>Custom reports and matrices write missing values as empty TSV fields. Both custom
+protein-group matrices include <code>Protein.Group</code> and <code>Protein.Ids</code> before sample
+columns; the DIA-NN aggregation also retains <code>Protein.Names</code> when present in its
+source reports. OpenSWATH has no protein-name annotation in its current inputs.
+Native unfractionated DIA-NN files retain the executable's output format.</p>
               
             </div>
           </div><footer>
@@ -145,5 +176,5 @@
 
 <!--
 MkDocs version : 1.5.3
-Build Date UTC : 2026-11-20 23:08:25.062998+00:00
+Build Date UTC : 2026-11-30 23:04:49.506804+00:00
 -->
