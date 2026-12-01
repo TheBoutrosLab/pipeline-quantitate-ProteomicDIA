@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-30
+
 ### Added
 
 - Add a selectable OpenSWATH quantitation route alongside DIA-NN, with target-only EasyPQP validation, per-fraction assay selection and decoy generation, and one OpenSwathWorkflow invocation per acquisition.
@@ -95,4 +97,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [1.3.0]: https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/compare/v1.2.0...v1.3.0
 [1.3.1]: https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/compare/v1.3.0...v1.3.1
 [1.3.2]: https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/compare/v1.3.1...v1.3.2
-[unreleased]: https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/compare/v1.3.2...HEAD
+[2.0.0]: https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/compare/v1.3.2...v2.0.0
+[unreleased]: https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/compare/v2.0.0...HEAD
