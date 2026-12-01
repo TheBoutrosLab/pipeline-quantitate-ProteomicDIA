@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="description" content="None" />
+      <link rel="shortcut icon" href="img/favicon.ico" />
+    <title>pipeline-quantitate-ProteomicDIA</title>
+    <link rel="stylesheet" href="css/theme.css" />
+    <link rel="stylesheet" href="css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "Home";
+        var mkdocs_page_input_path = "index.md";
+        var mkdocs_page_url = null;
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href="." class="icon icon-home"> pipeline-quantitate-ProteomicDIA
+        </a>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul class="current">
+                <li class="toctree-l1 current"><a class="reference internal current" href=".">Home</a>
+    <ul class="current">
+    </ul>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="how-to-run/">How to run</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="parameters/">Parameters</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="outputs/">Outputs</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="testing/">Testing</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="references/">References</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="license/">License</a>
+                </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href=".">pipeline-quantitate-ProteomicDIA</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href="." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">Home</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/blob/v2.0.0/README.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h1 id="quantitate-proteomic-dia">Quantitate Proteomic DIA</h1>
+<p>This Nextflow DSL2 pipeline quantifies DIA cohorts using one selected method: DIA-NN (default), or OpenSWATH with PyProphet, TRIC, and protein-group MaxLFQ from the DIA-NN R package. Both routes accept a cohort EasyPQP TSV from <code>pipeline-generate-ProteomicSpectralLibrary</code> and support unfractionated and fractionated cohorts. DIA-NN also accepts Bruker <code>.d</code> acquisitions and DIA-NN <code>.speclib</code> libraries, including FASTA-predicted <code>.predicted.speclib</code> files.</p>
+<p><img alt="Selectable DIA-NN or OpenSWATH quantitation workflows" src="img/flow-diagram.svg?raw=true" /></p>
+<p>An alternative OpenSWATH → PyProphet → TRIC route is available with
+<code>params.quantitation_method = 'OpenSWATH'</code>. Exactly one quantitation method runs;
+<code>DIA-NN</code> remains the default. OpenSWATH validates the target-only cohort library,
+selects target assays and generates decoys per fraction in separate processes.
+One SQLite merger preserves fraction-specific assays and acquisition metadata while
+representing biological samples in the cohort OSW. PyProphet scores peak groups once,
+then estimates sample-level confidence across fractions and cohort-global
+peptide/protein-group confidence. Nested
+<code>OpenSwathWorkflow</code>, <code>OpenSwathAssayGenerator</code>, and <code>OpenSwathDecoyGenerator</code>
+namespaces retain native parameter names; unspecified OpenMS defaults are inherited.
+PyProphet settings use <code>PyProphet.score</code>, <code>PyProphet.'infer-peptide'</code>,
+<code>PyProphet.'infer-protein'</code>, and <code>PyProphet.export</code> child namespaces.
+Final reporting cutoffs and normalization belong to <code>AggregateOpenSWATHQuantitation</code>.
+TRIC-selected quantities retain weaker aligned evidence after global identity filtering;
+raw sample confidence remains reported, and recovery flags and target/decoy selection
+counts explain which observations contributed. Single-sample quantitation retains
+direct confidence filtering. Optional <code>TRIC.target_fdr</code> enables native seed calibration.
+OpenSWATH reports retain one row per sample, fraction, and precursor, with the
+chemical <code>Precursor.Id</code> unchanged. Precursor and peptide matrices keep fractions
+separate, and sample-level protein MaxLFQ uses fraction-specific features.
+All samples must share the same fraction IDs. A single cohort-level sample count
+selects TRIC for multiple samples or best-feature selection for one sample.
+Peptides without protein annotations remain quantifiable and are excluded from
+protein-group inference and quantities. See <a href="openswath/">OpenSWATH configuration and outputs</a>.</p>
+<p>OpenSWATH console output uses the standard Nextflow <code>.command.*</code> logs, copied
+under <code>&lt;log_output_dir&gt;/process-log/</code>. Native tool diagnostics (the override INI when configured, QC PDFs, and TRIC YAML) are published separately in <code>output/OpenSWATH/diagnostics/</code>.</p>
+<p>Custom reports and matrices write missing values as empty TSV fields. Both custom
+protein-group matrices include <code>Protein.Group</code> and <code>Protein.Ids</code> before sample
+columns; the DIA-NN aggregation also retains <code>Protein.Names</code> when present in its
+source reports. OpenSWATH has no protein-name annotation in its current inputs.
+Native unfractionated DIA-NN files retain the executable's output format.</p>
+              
+            </div>
+          </div><footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="Footer Navigation">
+        <a href="how-to-run/" class="btn btn-neutral float-right" title="How to run">Next <span class="icon icon-circle-arrow-right"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/tree/v2.0.0" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+    
+      <span><a href="how-to-run/" style="color: #fcfcfc">Next &raquo;</a></span>
+    
+  </span>
+</div>
+    <script src="js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = ".";</script>
+    <script src="js/theme_extra.js"></script>
+    <script src="js/theme.js"></script>
+      <script src="js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>
+
+<!--
+MkDocs version : 1.5.3
+Build Date UTC : 2026-12-01 03:13:56.931163+00:00
+-->
