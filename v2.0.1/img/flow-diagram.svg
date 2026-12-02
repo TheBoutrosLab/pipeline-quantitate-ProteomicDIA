@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1460" viewBox="0 0 1800 1460" role="img" aria-labelledby="title description">
+<title id="title">DIA quantitation workflows</title>
+<desc id="description">Select DIA-NN or OpenSWATH. Every dependency is a continuous file-labeled arrow. OpenSWATH keeps fraction-specific assays, merges acquisition OSWs for cohort scoring and sample/global inference, then exports candidates for selection or TRIC and cross-fraction quantitation. Small line bridges separate crossing dependencies.</desc>
+<defs>
+<style>
+text { font-family: Helvetica, Arial, sans-serif; fill: #173044; text-anchor: middle; }
+.heading { font-size: 23px; font-weight: 700; text-anchor: start; }
+.subheading { font-size: 15px; fill: #526879; text-anchor: start; }
+.title { font-size: 18px; font-weight: 700; }
+.compact-title { font-size: 15px; font-weight: 700; }
+.tool { font-size: 14px; fill: #526879; }
+.file { font-size: 13px; fill: #526879; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.note { font-size: 13px; fill: #526879; }
+.line { fill: none; stroke: #4b6172; stroke-width: 2; stroke-linejoin: round; }
+</style>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#4b6172" /></marker>
+</defs>
+<rect width="1800" height="1460" fill="#fff" />
+
+<rect x="25" y="324" width="430" height="810" rx="18" fill="#edf4fd" stroke="#a9bfdc" stroke-width="1.8" />
+<rect x="495" y="324" width="1230" height="1050" rx="18" fill="#ebf7f2" stroke="#a2cbb8" stroke-width="1.8" />
+<rect x="40" y="25" width="970" height="70" rx="12" fill="#eff4f8" stroke="#9bb1c2" stroke-width="1.8" />
+<text class="title" x="525" y="52">Cohort spectral library</text>
+<text class="tool" x="525" y="74">EasyPQP TSV with optional fraction_id, or DIA-NN .speclib</text>
+<rect x="1220" y="25" width="490" height="70" rx="12" fill="#eff4f8" stroke="#9bb1c2" stroke-width="1.8" />
+<text class="title" x="1465" y="52">Acquisitions + sample CSV</text>
+<text class="tool" x="1465" y="74">sample_name, path; fraction_id when fractionated</text>
+<rect x="40" y="140" width="440" height="72" rx="12" fill="#fff" stroke="#7398c7" stroke-width="1.8" />
+<text class="title" x="260" y="167">validate_EasyPQPLibrary</text>
+<text class="tool" x="260" y="189">ValidateEasyPQPLibrary.py · OpenSWATH only</text>
+<rect x="570" y="140" width="440" height="72" rx="12" fill="#fff" stroke="#7398c7" stroke-width="1.8" />
+<text class="title" x="790" y="167">split_EasyPQPLibrary</text>
+<text class="tool" x="790" y="189">PrepareEasyPQPLibrary.py · TSV input only</text>
+<path class="line" d="M 260 95 V 140" marker-end="url(#arrow)" />
+<text class="file" x="355" y="124">OpenSWATH TSV</text>
+<path class="line" d="M 480 176 H 570" marker-end="url(#arrow)" />
+<text class="file" x="525" y="165">TSV</text>
+<path class="line" d="M 790 95 V 140" marker-end="url(#arrow)" />
+<text class="file" x="880" y="124">DIA-NN TSV</text>
+<rect x="1220" y="140" width="490" height="72" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="title" x="1465" y="167">write_OpenSwathWorkflowINI</text>
+<text class="tool" x="1465" y="189">WriteOpenMSINI.py / pyOpenMS · when configured</text>
+<path class="line" d="M 790 212 V 265 H 765 V 380" marker-end="url(#arrow)" />
+<path class="line" d="M 790 265 H 240 V 350" marker-end="url(#arrow)" />
+<text class="file" x="790" y="259">fraction library.tsv</text>
+<text class="heading" x="50" y="307">DIA-NN</text>
+<text class="heading" x="520" y="307">OpenSWATH</text>
+<text class="note" x="822" y="283">Select one quantitation method</text>
+<rect x="50" y="350" width="380" height="90" rx="12" fill="#fff" stroke="#7398c7" stroke-width="1.8" />
+<text class="title" x="240" y="377">quantitate_DIANN</text>
+<text class="tool" x="240" y="399">DIA-NN · all samples within each fraction</text>
+<text class="tool" x="240" y="418">Library TSV / .speclib + acquisitions</text>
+<path class="line" d="M 320 440 V 535" marker-end="url(#arrow)" />
+<text class="file" x="320" y="494">fractionated: reports</text>
+<rect x="50" y="535" width="380" height="80" rx="12" fill="#fff" stroke="#7398c7" stroke-width="1.8" />
+<text class="title" x="240" y="562">write_DIANNReportManifest</text>
+<text class="tool" x="240" y="584">diann-reports.csv + acquisitions.tsv</text>
+<path class="line" d="M 240 615 V 685" marker-end="url(#arrow)" />
+<text class="file" x="240" y="654">manifest + fraction reports</text>
+<rect x="50" y="685" width="380" height="90" rx="12" fill="#fff" stroke="#7398c7" stroke-width="1.8" />
+<text class="title" x="240" y="712">aggregate_DIANNQuantitation</text>
+<text class="tool" x="240" y="734">AggregateDIANNQuantitation.R</text>
+<text class="tool" x="240" y="753">DIA-NN R package / MaxLFQ</text>
+<path class="line" d="M 240 775 V 930" marker-end="url(#arrow)" />
+<text class="file" x="240" y="854">sample report + matrices</text>
+<path class="line" d="M 50 405 H 36 V 975 H 50" marker-end="url(#arrow)" />
+<text class="note" x="170" y="477">unfractionated: native output</text>
+<rect x="50" y="930" width="380" height="100" rx="12" fill="#fff8e8" stroke="#d2a956" stroke-width="1.8" />
+<text class="title" x="240" y="957">DIA-NN results</text>
+<text class="tool" x="240" y="979">&lt;dataset_id&gt;-report.tsv + matrices</text>
+<text class="tool" x="240" y="998">acquisitions.tsv · DIA-NN logs · output.sha512</text>
+<text class="note" x="240" y="1073">Fractionated runs also report coverage</text>
+<text class="note" x="240" y="1093">and normalization factors.</text>
+<text class="subheading" x="520" y="350">Assays and confidence</text>
+<text class="subheading" x="1220" y="350">Alignment and quantitation</text>
+<rect x="520" y="380" width="490" height="80" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="title" x="765" y="407">prepare_OpenSWATHAssayLibrary</text>
+<text class="tool" x="765" y="429">OpenSwathAssayGenerator · per fraction</text>
+<rect x="520" y="520" width="490" height="80" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="title" x="765" y="547">generate_OpenSWATHDecoys</text>
+<text class="tool" x="765" y="569">OpenSwathDecoyGenerator · per fraction</text>
+<rect x="520" y="660" width="490" height="80" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="title" x="765" y="687">quantitate_OpenSWATH</text>
+<text class="tool" x="765" y="709">OpenSwathWorkflow · per acquisition</text>
+<rect x="520" y="800" width="490" height="80" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="title" x="765" y="827">merge_OpenSWATHFeatures</text>
+<text class="tool" x="765" y="849">MergeOpenSWATHFeatures.py / sqlite3</text>
+<rect x="520" y="940" width="490" height="80" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="title" x="765" y="967">score_OpenSWATHPeakGroups</text>
+<text class="tool" x="765" y="989">PyProphet score · one cohort-wide model</text>
+<rect x="520" y="1080" width="490" height="80" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="title" x="765" y="1107">infer_OpenSWATHPeptide</text>
+<text class="tool" x="765" y="1129">PyProphet infer peptide · sample + global</text>
+<rect x="520" y="1220" width="490" height="80" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="title" x="765" y="1247">infer_OpenSWATHProtein</text>
+<text class="tool" x="765" y="1269">PyProphet infer protein · sample + global</text>
+<path class="line" d="M 765 460 V 520" marker-end="url(#arrow)" />
+<text class="file" x="765" y="495">fraction-targets.pqp</text>
+<path class="line" d="M 765 600 V 660" marker-end="url(#arrow)" />
+<text class="file" x="765" y="635">fraction-assays.pqp + acquisition</text>
+<path class="line" d="M 765 740 V 800" marker-end="url(#arrow)" />
+<text class="file" x="765" y="775">acquisition OSWs</text>
+<path class="line" d="M 765 880 V 940" marker-end="url(#arrow)" />
+<text class="file" x="765" y="915">cohort-merged.osw</text>
+<path class="line" d="M 765 1020 V 1080" marker-end="url(#arrow)" />
+<text class="file" x="765" y="1055">cohort-scored.osw</text>
+<path class="line" d="M 765 1160 V 1220" marker-end="url(#arrow)" />
+<text class="file" x="765" y="1195">cohort-peptide.osw</text>
+<rect x="1220" y="400" width="490" height="90" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="title" x="1465" y="427">export_OpenSWATHCandidates</text>
+<text class="tool" x="1465" y="449">ExportOpenSWATHCandidates.py / PyProphet</text>
+<text class="tool" x="1465" y="468">Restore acquisition IDs; retain sample/global confidence</text>
+<path class="line" d="M 1465 490 V 550" marker-end="url(#arrow)" />
+<text class="file" x="1465" y="525">cohort-candidates.tsv</text>
+<rect x="1220" y="550" width="490" height="80" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="title" x="1465" y="577">split_OpenSWATHCandidates</text>
+<text class="tool" x="1465" y="599">SplitOpenSWATHCandidates.py</text>
+<path class="line" d="M 1465 630 V 660 H 1333 V 710" marker-end="url(#arrow)" />
+<text class="file" x="1333" y="689">one sample</text>
+<path class="line" d="M 1465 660 H 1583 V 710" marker-end="url(#arrow)" />
+<text class="file" x="1583" y="689">multiple samples</text>
+<rect x="1220" y="710" width="225" height="90" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="compact-title" x="1332.5" y="737">select_OpenSWATHFeatures</text>
+<text class="tool" x="1332.5" y="759">SelectOpenSWATHFeatures.py</text>
+<rect x="1470" y="710" width="240" height="90" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="compact-title" x="1590" y="737">prepare_TRICInput</text>
+<text class="tool" x="1590" y="759">PrepareTRICInput.py</text>
+<path class="line" d="M 1590 800 V 850" marker-end="url(#arrow)" />
+<text class="file" x="1590" y="831">per-acquisition TSVs</text>
+<rect x="1470" y="850" width="240" height="80" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="compact-title" x="1590" y="877">align_OpenSWATHFeatures</text>
+<text class="tool" x="1590" y="899">TRIC · LocalMST + lowess</text>
+<path class="line" d="M 1333 800 V 960 H 1465 V 990" marker-end="url(#arrow)" />
+<text class="file" x="1333" y="902">selected.tsv + assays.tsv</text>
+<path class="line" d="M 1590 930 V 960 H 1465" marker-end="url(#arrow)" />
+<text class="file" x="1590" y="981">aligned.tsv + assays.tsv</text>
+<rect x="1220" y="990" width="490" height="80" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="title" x="1465" y="1017">write_OpenSWATHReportManifest</text>
+<text class="tool" x="1465" y="1039">WriteOpenSWATHReportManifest.py</text>
+<path class="line" d="M 1465 1070 V 1130" marker-end="url(#arrow)" />
+<text class="file" x="1465" y="1105">manifest + reports + assays + acquisitions.tsv</text>
+<rect x="1220" y="1130" width="490" height="90" rx="12" fill="#fff" stroke="#70aa90" stroke-width="1.8" />
+<text class="title" x="1465" y="1157">aggregate_OpenSWATHQuantitation</text>
+<text class="tool" x="1465" y="1179">AggregateOpenSWATHQuantitation.R</text>
+<text class="tool" x="1465" y="1198">DIA-NN R package / MaxLFQ</text>
+<path class="line" d="M 1465 1220 V 1270" marker-end="url(#arrow)" />
+<text class="file" x="1465" y="1251">sample report + matrices</text>
+<rect x="1220" y="1270" width="490" height="80" rx="12" fill="#fff8e8" stroke="#d2a956" stroke-width="1.8" />
+<text class="title" x="1465" y="1297">OpenSWATH results</text>
+<text class="tool" x="1465" y="1319">&lt;dataset_id&gt;-report.tsv + matrices + acquisitions.tsv</text>
+<text class="tool" x="1465" y="1338">Sample/global confidence · diagnostics · output.sha512</text>
+<text class="note" x="820" y="1435">Default OpenMS input: mzML. Direct Bruker .d input requires an OpenTIMS-enabled image.</text>
+<path d="M40 60 H32 V375 H50" class="line" marker-end="url(#arrow)" /><text x="46" y="290" class="file" transform="rotate(-90 46 290)">DIA-NN .speclib</text><path d="M1010 1260 H1120 V445 H1220" class="line" marker-end="url(#arrow)" /><text x="1136" y="1080" class="file" transform="rotate(-90 1136 1080)">cohort-protein.osw</text><path d="M1010 855 H1109 Q1120 836 1131 855 H1180 V590 H1220" class="line" stroke="white" stroke-width="7" /><path d="M1010 855 H1109 Q1120 836 1131 855 H1180 V590 H1220" class="line" marker-end="url(#arrow)" /><text x="1196" y="730" class="file" transform="rotate(-90 1196 730)">fraction assay TSVs + fractions.json</text><path d="M1465 25 V8 H12 V395 H50" class="line" marker-end="url(#arrow)" /><text x="28" y="245" class="file" transform="rotate(-90 28 245)">acquisitions + sample CSV</text><path d="M1220 60 H1040 V825 H1010" class="line" marker-end="url(#arrow)" /><path d="M1040 700 H1010" class="line" marker-end="url(#arrow)" /><circle cx="1040" cy="700" r="3.2" fill="#4b6172" /><text x="1056" y="515" class="file" transform="rotate(-90 1056 515)">acquisitions + sample / fraction mapping</text><path d="M1220 176 H1080 V720 H1051 Q1040 701 1029 720 H1010" class="line" stroke="white" stroke-width="7" /><path d="M1220 176 H1080 V720 H1051 Q1040 701 1029 720 H1010" class="line" marker-end="url(#arrow)" /><text x="1096" y="300" class="file" transform="rotate(-90 1096 300)">OpenSwathWorkflow.ini</text><path d="M485 265 V825 H520" class="line" marker-end="url(#arrow)" /><circle cx="485" cy="265" r="3.2" fill="#4b6172" /><text x="501" y="610" class="file" transform="rotate(-90 501 610)">source fraction library.tsv</text></svg>
