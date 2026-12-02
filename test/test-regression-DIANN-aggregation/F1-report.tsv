@@ -1,0 +1,5 @@
+Run	Precursor.Id	Precursor.Normalised	Precursor.Quantity	Protein.Group	Protein.Ids	Protein.Names	Q.Value	PG.Q.Value	Modified.Sequence	Stripped.Sequence	Precursor.Charge
+sample1_F1	PEPTIDEK/2	100	100	000123	000123		0.001	0.001	PEPTIDEK	PEPTIDEK	2
+sample2_F1	PEPTIDEK/2	150	150	000123	000123		0.001	0.001	PEPTIDEK	PEPTIDEK	2
+sample1_F1	ANOTHERK/2	40	40	123	123		0.001	0.001	ANOTHERK	ANOTHERK	2
+sample2_F1	ANOTHERK/2	80	80	123	123		0.001	0.001	ANOTHERK	ANOTHERK	2
