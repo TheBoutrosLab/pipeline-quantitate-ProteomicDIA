@@ -48,8 +48,8 @@ run_key <- function(path) {
 #' @param acquisition_path Path to the fraction-to-sample TSV.
 #' @return List containing validated manifest and acquisition data tables.
 read_manifests <- function(report_path, acquisition_path) {
-    manifest     <- fread(report_path)
-    acquisitions <- fread(acquisition_path)
+    manifest     <- fread(report_path, colClasses = "character")
+    acquisitions <- fread(acquisition_path, colClasses = "character")
 
     report_columns      <- c("fraction_id", "report_tsv")
     acquisition_columns <- c("fraction_id", "sample_name", "acquisition")
@@ -107,7 +107,12 @@ report_file <- function(manifest_path, filename) {
 #' @return Report data table with fraction_id and sample_name columns.
 read_fraction_report <- function(row, manifest_path, acquisitions) {
     file <- report_file(manifest_path, row$report_tsv)
-    report <- fread(file)
+    # Set text types before parsing: later coercion cannot recover leading zeros.
+    text_columns <- intersect(c(
+        "Run", "File.Name", "Protein.Group", "Protein.Ids", "Protein.Names",
+        "Precursor.Id", "Modified.Sequence", "Stripped.Sequence"
+    ), names(fread(file, nrows = 0)))
+    report <- fread(file, colClasses = list(character = text_columns))
     # Gene annotations are excluded from custom cross-fraction output.
     native_columns <- names(report)[!grepl("^(Genes($|\\.)|GG\\.)", names(report))]
     required <- c(
@@ -363,7 +368,9 @@ calculate_protein_quantities <- function(precursors) {
 #' @param values Protein IDs or names from native report rows.
 #' @return Sorted unique annotations separated by semicolons.
 combine_protein_annotations <- function(values) {
-    annotations <- trimws(unlist(strsplit(values[!is.na(values)], ";", fixed = TRUE)))
+    # All-missing annotations may also arrive as logical(0) from external callers.
+    values <- as.character(values[!is.na(values)])
+    annotations <- trimws(unlist(strsplit(values, ";", fixed = TRUE)))
     paste(sort(unique(annotations[annotations != ""])), collapse = ";")
 }
 

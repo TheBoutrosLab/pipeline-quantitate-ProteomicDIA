@@ -7,11 +7,36 @@ Four cases are defined:
 - `test-integration-DIANN-predicted` quantifies E. coli mzML files against a predicted `.speclib` and its source FASTA.
 - `test-integration-DIANN` uses an E. coli EasyPQP TSV and remains skipped.
 
-The fractionated, Bruker, and predicted cases run when selected. No test data or separate nf-test assertions are bundled; each case relies on the pipeline's checks for a nonempty DIA-NN main report and, for TSV input, recognized fragment types, charges, and neutral losses. Set `TEST_DATA_DIR` in `.env` (copied from `.env-template`) to the directory containing the test data. The Bruker and fractionated cases require the completed spectral-library outputs at the paths in their test configs.
+The fractionated, Bruker, and predicted cases run when selected. These integration cases do not bundle raw data or separate nf-test assertions; each case relies on the pipeline's checks for a nonempty DIA-NN main report and, for TSV input, recognized fragment types, charges, and neutral losses. Set `TEST_DATA_DIR` in `.env` (copied from `.env-template`) to the directory containing the test data. The Bruker and fractionated cases require the completed spectral-library outputs at the paths in their test configs.
 
 Inside a Slurm job, run `bash test/run-nftest.sh test-integration-DIANN-bruker`. The runner writes outputs and work files under `/scratch/$SLURM_JOB_ID/<case>`.
 
 The HeLa case also checks that DIA-NN accepts the staged EasyPQP library without a missing-fragment-annotation warning.
+
+## DIA-NN aggregation regression
+
+`test-regression-DIANN-aggregation` contains small synthetic reports for two fractions
+and two samples; it does not require raw acquisitions or a DIA-NN search. Its R
+runner invokes the production aggregation CLI and checks all-blank, mixed, and
+absent `Protein.Names` columns. Protein accessions `000123` and `123` must remain
+separate, numeric-looking names must retain their leading zeros, and protein
+quantities must remain unchanged. Sample and fraction IDs also retain leading zeros.
+Missing names must be blank in the output matrix; an absent names column stays absent.
+
+Run this standalone regression on a worker from the repository root, using the
+same image as `aggregate_DIANNQuantitation`:
+
+```bash
+docker run --rm \
+    -u "$(id -u):$(id -g)" \
+    -v "$PWD:/pipeline:ro" \
+    -w /tmp \
+    ghcr.io/theboutroslab/diann-rpackage:af538f6 \
+    Rscript /pipeline/test/test-regression-DIANN-aggregation/TestAggregateDIANNQuantitation.R
+```
+
+The runner creates and removes its outputs in a temporary directory. It is separate
+from the nf-test integration cases and has not been executed locally.
 
 ## OpenSWATH cases
 
