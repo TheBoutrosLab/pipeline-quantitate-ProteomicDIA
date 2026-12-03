@@ -86,6 +86,33 @@ Final results are published under `quantitate-ProteomicDIA-<version>/<dataset_id
 
 DIA-NN runs from the `fcyucn/fragpipe:24.0` image. Unfractionated cohorts retain native DIA-NN output. For fractionated DIA-NN input, the R aggregation writes `<dataset_id>-report.tsv` with one row per sample and precursor, `.pr_matrix.tsv` and `.pg_matrix.tsv` matrices, modified- and stripped-peptide matrices, fraction coverage, and `output.sha512`. The pipeline also publishes `acquisitions.tsv`, which maps each sample and fraction to its input file, and `<dataset_id>-<fraction_id>-diann.log` for each fraction. Gene-related matrices and fields are not part of the combined output. The report retains native non-gene DIA-NN columns in their original order. It sums `Precursor.Quantity`, `Precursor.Normalised`, `PG.Quantity`, and `PG.Normalised` across observed fractions and recalculates `PG.MaxLFQ` with the DIA-NN R package. Other native columns, including scores, RT, fragment metrics, and q-values, come from the lowest-q-value representative fraction and are identified by `Representative.Fraction.ID` and `Uncombined.Fields.Scope`. The combined report uses the biological sample name in `Run`; use `acquisitions.tsv` to recover the original file names. Native fraction-specific report files remain intermediate Nextflow work files and are not published.
 
+OpenSWATH results are published under the corresponding `output/OpenSWATH/`
+directory; see [its output definitions](docs/openswath.md#final-outputs-and-quantity-definitions).
+Both custom aggregators use `<dataset_id>-report.stripped_peptide_matrix.tsv` and
+`<dataset_id>-report.fraction_coverage.tsv`, with precursor counts named
+`Precursors.Observed`. OpenSWATH retains its additional coverage fields, including
+`Acquisition.Present`. These common names do not change fraction handling: DIA-NN
+aggregation combines fraction quantities, while OpenSWATH keeps fraction-specific
+precursor and peptide rows.
+
+Both `acquisitions.tsv` manifests use the filename in `acquisition`, for example
+`LFQ_01.mzML` or `sample.d`. OpenSWATH additionally writes the resolved original path
+in `acquisition_path`; DIA-NN's existing filename-only manifest is unchanged. Use
+`sample_name` and `fraction_id` together to match acquisitions across workflows.
+OpenSWATH's `run_id` is an internal acquisition identifier, not a cross-workflow key.
+
+Downstream consumers upgrading from v2.0.x must update these OpenSWATH conventions:
+
+| Previous output/column | New output/column |
+| --- | --- |
+| `-report.peptide_matrix.tsv` | `-report.stripped_peptide_matrix.tsv` |
+| `-report.coverage.tsv` | `-report.fraction_coverage.tsv` |
+| Coverage `Precursors` | Coverage `Precursors.Observed` |
+| Full path in `acquisition` | Filename in `acquisition`; full path in `acquisition_path` |
+
+Old OpenSWATH filenames are not emitted as aliases. Importers that need the full
+path must now read `acquisition_path`. DIA-NN table names are unchanged.
+
 The default `params { 'DIA-NN' { ... } }` namespace reproduces FragPipe's q-value thresholds, matrices, profiling, quantification, and report options. For the TSV library, `no_prot_inf` defaults to `true`; for a `.speclib`, it defaults to `false`. Override individual keys in the run config:
 
 ```groovy

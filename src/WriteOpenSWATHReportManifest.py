@@ -9,7 +9,7 @@ import json
 from operator import itemgetter
 from pathlib import Path
 
-from OpenSWATHIO import AcquisitionEntry, ReportEntry, TSVTable
+from OpenSWATHIO import AcquisitionEntry, ReportEntry, TableRow, TSVTable
 
 
 class ReportManifestWriter:
@@ -35,7 +35,7 @@ class ReportManifestWriter:
                     raise ValueError(f"Missing staged {field}: {entry[field]}")
 
     def write(self) -> None:
-        """Keep staged report paths relative and original acquisition paths unchanged."""
+        """Write portable filenames and retain resolved acquisition paths separately."""
         self.validate()
         path = Path("openswath-reports.csv")
         with path.open(
@@ -57,10 +57,21 @@ class ReportManifestWriter:
             self.acquisitions,
             key=itemgetter("run_id"),
         )
+        # Convert only the published bundle; internal OSW/TRIC mappings keep full paths.
+        rows: list[TableRow] = [
+            {
+                "run_id": entry["run_id"],
+                "sample_name": entry["sample_name"],
+                "fraction_id": entry["fraction_id"],
+                "acquisition": Path(entry["acquisition"]).name,
+                "acquisition_path": entry["acquisition"],
+            }
+            for entry in acquisitions
+        ]
         TSVTable.write(
             "acquisitions.tsv",
-            ["run_id", "sample_name", "fraction_id", "acquisition"],
-            acquisitions,
+            ["run_id", "sample_name", "fraction_id", "acquisition", "acquisition_path"],
+            rows,
         )
 
 
