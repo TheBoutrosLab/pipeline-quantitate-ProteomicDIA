@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Rename OpenSWATH `.peptide_matrix.tsv` to `.stripped_peptide_matrix.tsv`, `.coverage.tsv` to `.fraction_coverage.tsv`, and coverage `Precursors` to `Precursors.Observed`; downstream importers must use the new names ([#30](https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/issues/30)).
+- Use filenames in both workflows' acquisition manifests; move OpenSWATH's resolved paths to the additional `acquisition_path` column while retaining its other coverage/provenance fields. Match acquisitions between workflows using `sample_name` and `fraction_id`.
+
+### Removed
+
+- Remove the standalone synthetic DIA-NN aggregation regression case and its fixtures; retain the existing nf-test integration cases.
+
 ## [2.0.1] - 2026-12-01
 
 ### Fixed

@@ -380,14 +380,32 @@ per-fraction reports, candidate TSVs, and optional chromatograms remain intermed
 | `<dataset_id>-report.tsv` | One row per sample, fraction, and precursor; actual feature quantities, coordinates, provenance, recovery flag, sample/global confidence, and sample-level protein quantities |
 | `<dataset_id>-report.pr_matrix.tsv` | Normalized quantities with separate rows for each fraction/precursor pair |
 | `<dataset_id>-report.modified_peptide_matrix.tsv` | Sum of precursor charge states for each modified sequence within each fraction |
-| `<dataset_id>-report.peptide_matrix.tsv` | Sum across charges and modifications for each stripped sequence within each fraction |
+| `<dataset_id>-report.stripped_peptide_matrix.tsv` | Sum across charges and modifications for each stripped sequence within each fraction |
 | `<dataset_id>-report.pg_matrix.tsv` | Protein-group MaxLFQ from the DIA-NN R package, with `Protein.Group` and `Protein.Ids` identifiers |
-| `<dataset_id>-report.coverage.tsv` | Expected sample/fraction combinations, acquisition presence, and observed precursor counts |
+| `<dataset_id>-report.fraction_coverage.tsv` | Expected sample/fraction combinations, `Acquisition.Present`, `Precursors.Observed`, quantities, and acquisition filename/path |
 | `<dataset_id>-report.normalization.tsv` | Explicit normalization method and sample factors |
 | `<dataset_id>-report.selection_stats.tsv` | Per-sample/fraction target/decoy counts before removal: selected, directly confident, alignment-supported, passing global identity and quantitation filters, plus quantities |
-| `acquisitions.tsv` | Stable run ID, sample, fraction, and original acquisition path |
+| `acquisitions.tsv` | `run_id`, `sample_name`, `fraction_id`, acquisition filename, and resolved `acquisition_path` |
 | `diagnostics/` | Generated override INI when configured, PyProphet QC PDFs, and multi-run TRIC YAML diagnostics |
 | `output.sha512` | Checksums of all final files except the checksum file itself |
+
+The stripped-peptide and fraction-coverage filenames, and `Precursors.Observed`,
+match the fractionated DIA-NN route. OpenSWATH's coverage table retains all its
+additional fields, including `Acquisition.Present`, `Quantity`, and acquisition
+provenance. It still reports zero observed precursors for an acquisition with no
+accepted measurements; missing intensities are not converted to zero.
+
+In the published manifest, `acquisition` contains only the filename, such as
+`LFQ_01.mzML`, and `acquisition_path` preserves the resolved full path previously
+stored there. Internal OSW and TRIC acquisition metadata continues to retain full
+paths. Match manifests across workflows by `(sample_name, fraction_id)`, since
+`run_id` is specific to the OpenSWATH route.
+
+For downstream consumers upgrading from v2.0.x, replace `.peptide_matrix.tsv` with
+`.stripped_peptide_matrix.tsv`, `.coverage.tsv` with `.fraction_coverage.tsv`, and
+coverage `Precursors` with `Precursors.Observed`. Read `acquisition_path` wherever a
+full source path is needed. Old filenames are not emitted as aliases. These changes
+do not alter quantitation, filtering, or fraction-specific row identities.
 
 `Precursor.Quantity` is the selected MS2 feature area for one sample, fraction,
 and precursor. Measurements from different fractions are never summed into one

@@ -339,10 +339,10 @@ calculate_coverage <- function(observations, acquisitions) {
     coverage <- CJ(sample_name = sort(unique(acquisitions$sample_name)),
                    fraction_id = sort(unique(acquisitions$fraction_id)))
     coverage <- merge(coverage, acquisitions, by = c("sample_name", "fraction_id"), all.x = TRUE)
-    counts <- observations[, .(Precursors = uniqueN(precursor_id), Quantity = sum(Intensity)), by = run_id]
+    counts <- observations[, .(Precursors.Observed = uniqueN(precursor_id), Quantity = sum(Intensity)), by = run_id]
     coverage <- merge(coverage, counts, by = "run_id", all.x = TRUE)
     coverage[, Acquisition.Present := !is.na(acquisition)]
-    coverage[is.na(Precursors), Precursors := 0L]
+    coverage[is.na(Precursors.Observed), Precursors.Observed := 0L]
     coverage
 }
 
@@ -397,11 +397,15 @@ write_outputs <- function(result, prefix, samples) {
                  paste0(prefix, ".pg_matrix.tsv"))
     for (sequence in c("Modified.Sequence", "Stripped.Sequence")) {
         peptides <- report[, .(Quantity = sum(Precursor.Normalised)), by = c("Run", "Fraction.ID", sequence)]
-        suffix <- if (sequence == "Modified.Sequence") ".modified_peptide_matrix.tsv" else ".peptide_matrix.tsv"
+        suffix <- if (sequence == "Modified.Sequence") {
+            ".modified_peptide_matrix.tsv"
+        } else {
+            ".stripped_peptide_matrix.tsv"
+        }
         write_matrix(peptides, c(sequence, "Fraction.ID"), "Quantity", samples, paste0(prefix, suffix))
     }
     fwrite(result$factors, paste0(prefix, ".normalization.tsv"), sep = "\t", na = "")
-    fwrite(result$coverage, paste0(prefix, ".coverage.tsv"), sep = "\t", na = "")
+    fwrite(result$coverage, paste0(prefix, ".fraction_coverage.tsv"), sep = "\t", na = "")
     fwrite(result$selection, paste0(prefix, ".selection_stats.tsv"), sep = "\t", na = "")
     invisible(NULL)
 }

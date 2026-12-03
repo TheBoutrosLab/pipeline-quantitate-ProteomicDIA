@@ -13,31 +13,6 @@ Inside a Slurm job, run `bash test/run-nftest.sh test-integration-DIANN-bruker`.
 
 The HeLa case also checks that DIA-NN accepts the staged EasyPQP library without a missing-fragment-annotation warning.
 
-## DIA-NN aggregation regression
-
-`test-regression-DIANN-aggregation` contains small synthetic reports for two fractions
-and two samples; it does not require raw acquisitions or a DIA-NN search. Its R
-runner invokes the production aggregation CLI and checks all-blank, mixed, and
-absent `Protein.Names` columns. Protein accessions `000123` and `123` must remain
-separate, numeric-looking names must retain their leading zeros, and protein
-quantities must remain unchanged. Sample and fraction IDs also retain leading zeros.
-Missing names must be blank in the output matrix; an absent names column stays absent.
-
-Run this standalone regression on a worker from the repository root, using the
-same image as `aggregate_DIANNQuantitation`:
-
-```bash
-docker run --rm \
-    -u "$(id -u):$(id -g)" \
-    -v "$PWD:/pipeline:ro" \
-    -w /tmp \
-    ghcr.io/theboutroslab/diann-rpackage:af538f6 \
-    Rscript /pipeline/test/test-regression-DIANN-aggregation/TestAggregateDIANNQuantitation.R
-```
-
-The runner creates and removes its outputs in a temporary directory. It is separate
-from the nf-test integration cases and has not been executed locally.
-
 ## OpenSWATH cases
 
 The `test-integration-OpenSWATH`, `test-integration-OpenSWATH-fractionated`, and
@@ -82,6 +57,18 @@ matrices must include `Protein.Group` and `Protein.Ids` before sample columns;
 the DIA-NN aggregation also retains `Protein.Names` when available. Inspect missing
 quantities in raw TSVs as empty fields, with no literal `NA` placeholders. These are
 worker-side inspection expectations, not locally executed tests.
+
+Both routes must publish the acquisition filename in `acquisition`; OpenSWATH
+also retains the resolved path in `acquisition_path`, including in its coverage
+table. OpenSWATH now writes `*-report.stripped_peptide_matrix.tsv` and
+`*-report.fraction_coverage.tsv`, matching the fractionated DIA-NN case. The coverage
+column is `Precursors.Observed`; `Acquisition.Present` and other OpenSWATH fields
+remain present. Old OpenSWATH table names must not be produced in a fresh output
+directory.
+
+Match acquisitions across routes by biological sample/fraction pairs. The E. coli
+integration fixtures use different mzML conversions, so their filenames are not
+required to match each other.
 
 All three cases require the regenerated E. coli mzML fixtures preprocessed with
 ProteoWizard's `--filter "demultiplex optimization=overlap_only"`. The staggered
