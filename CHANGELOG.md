@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-03
+
 ### Changed
 
 - Rename OpenSWATH `.peptide_matrix.tsv` to `.stripped_peptide_matrix.tsv`, `.coverage.tsv` to `.fraction_coverage.tsv`, and coverage `Precursors` to `Precursors.Observed`; downstream importers must use the new names ([#30](https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/issues/30)).
@@ -114,4 +116,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [1.3.2]: https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/compare/v1.3.1...v1.3.2
 [2.0.0]: https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/compare/v1.3.2...v2.0.0
 [2.0.1]: https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/compare/v2.0.0...v2.0.1
-[unreleased]: https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/compare/v2.0.1...HEAD
+[2.0.2]: https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/compare/v2.0.1...v2.0.2
+[unreleased]: https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/compare/v2.0.2...HEAD
