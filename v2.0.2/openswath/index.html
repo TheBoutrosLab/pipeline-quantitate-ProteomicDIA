@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <link rel="shortcut icon" href="../img/favicon.ico" />
+    <title>OpenSWATH quantitation - pipeline-quantitate-ProteomicDIA</title>
+    <link rel="stylesheet" href="../css/theme.css" />
+    <link rel="stylesheet" href="../css/theme_extra.css" />
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" />
+        <link href="../css/version-select.css" rel="stylesheet" />
+    
+      <script>
+        // Current page data
+        var mkdocs_page_name = "OpenSWATH quantitation";
+        var mkdocs_page_input_path = "openswath.md";
+        var mkdocs_page_url = null;
+      </script>
+    
+    <!--[if lt IE 9]>
+      <script src="../js/html5shiv.min.js"></script>
+    <![endif]-->
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+      <script>hljs.highlightAll();</script> 
+</head>
+
+<body class="wy-body-for-nav" role="document">
+
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side stickynav">
+    <div class="wy-side-scroll">
+      <div class="wy-side-nav-search">
+          <a href=".." class="icon icon-home"> pipeline-quantitate-ProteomicDIA
+        </a>
+      </div>
+
+      <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="..">Home</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../how-to-run/">How to run</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../parameters/">Parameters</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../outputs/">Outputs</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../testing/">Testing</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../references/">References</a>
+                </li>
+              </ul>
+              <ul>
+                <li class="toctree-l1"><a class="reference internal" href="../license/">License</a>
+                </li>
+              </ul>
+      </div>
+    </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+      <nav class="wy-nav-top" role="navigation" aria-label="Mobile navigation menu">
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="..">pipeline-quantitate-ProteomicDIA</a>
+        
+      </nav>
+      <div class="wy-nav-content">
+        <div class="rst-content"><div role="navigation" aria-label="breadcrumbs navigation">
+  <ul class="wy-breadcrumbs">
+    <li><a href=".." class="icon icon-home" aria-label="Docs"></a></li>
+      <li class="breadcrumb-item active">OpenSWATH quantitation</li>
+    <li class="wy-breadcrumbs-aside">
+          <a href="https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/blob/v2.0.2/README.md" class="icon icon-github"> Edit on GitHub</a>
+    </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+            <div class="section" itemprop="articleBody">
+              
+                <h1 id="openswath-quantitation">OpenSWATH quantitation</h1>
+<p>Select this route with <code>params.quantitation_method = 'OpenSWATH'</code>. DIA-NN remains
+an independent alternative selected by the same parameter. The input is a target-only
+EasyPQP cohort TSV and an acquisition CSV with <code>sample_name,path</code>, plus <code>fraction_id</code>
+in both files for fractionated experiments. All samples must have the same fraction IDs.</p>
+<h2 id="processes-and-file-flow">Processes and file flow</h2>
+<p>Only Nextflow processes are nodes. Edge labels identify file inputs and outputs.</p>
+<pre><code class="language-mermaid">flowchart TD
+    V[&quot;validate_EasyPQPLibrary&lt;br/&gt;ValidateEasyPQPLibrary.py&quot;]
+    S[&quot;split_EasyPQPLibrary&lt;br/&gt;PrepareEasyPQPLibrary.py&quot;]
+    P[&quot;prepare_OpenSWATHAssayLibrary&lt;br/&gt;OpenSwathAssayGenerator&quot;]
+    D[&quot;generate_OpenSWATHDecoys&lt;br/&gt;OpenSwathDecoyGenerator&quot;]
+    I[&quot;write_OpenSwathWorkflowINI (when configured)&lt;br/&gt;WriteOpenMSINI.py / pyOpenMS&quot;]
+    Q[&quot;quantitate_OpenSWATH&lt;br/&gt;OpenSwathWorkflow per acquisition&quot;]
+    M[&quot;merge_OpenSWATHFeatures&lt;br/&gt;MergeOpenSWATHFeatures.py / sqlite3&quot;]
+    C[&quot;score_OpenSWATHPeakGroups&lt;br/&gt;PyProphet score MS2 / one cohort model&quot;]
+    IP[&quot;infer_OpenSWATHPeptide&lt;br/&gt;PyProphet infer peptide&lt;br/&gt;experiment-wide + global&quot;]
+    IG[&quot;infer_OpenSWATHProtein&lt;br/&gt;PyProphet infer protein&lt;br/&gt;experiment-wide + global&quot;]
+    E[&quot;export_OpenSWATHCandidates&lt;br/&gt;ExportOpenSWATHCandidates.py / PyProphet&quot;]
+    B[&quot;split_OpenSWATHCandidates&lt;br/&gt;SplitOpenSWATHCandidates.py&quot;]
+    TIN[&quot;prepare_TRICInput (multiple samples)&lt;br/&gt;PrepareTRICInput.py&quot;]
+    T[&quot;align_OpenSWATHFeatures&lt;br/&gt;TRIC / LocalMST + lowess&quot;]
+    U[&quot;select_OpenSWATHFeatures (one sample)&lt;br/&gt;SelectOpenSWATHFeatures.py&quot;]
+    W[&quot;write_OpenSWATHReportManifest&lt;br/&gt;WriteOpenSWATHReportManifest.py&quot;]
+    A[&quot;aggregate_OpenSWATHQuantitation&lt;br/&gt;AggregateOpenSWATHQuantitation.R&lt;br/&gt;data.table + DIA-NN R MaxLFQ&quot;]
+    V --&gt;|&quot;validated cohort library.tsv&quot;| S
+    S --&gt;|&quot;fraction library.tsv&quot;| P
+    P --&gt;|&quot;fraction-targets.pqp + source TSV&quot;| D
+    D --&gt;|&quot;fraction-assays.pqp + acquisition mzML&quot;| Q
+    I --&gt;|&quot;OpenSwathWorkflow.ini&quot;| Q
+    Q --&gt;|&quot;all acquisition OSWs&quot;| M
+    S --&gt;|&quot;source TSVs + sample/fraction/acquisition mapping&quot;| M
+    M --&gt;|&quot;cohort-merged.osw&quot;| C
+    C --&gt;|&quot;cohort-scored.osw&quot;| IP
+    IP --&gt;|&quot;cohort-peptide.osw&quot;| IG
+    IG --&gt;|&quot;cohort-protein.osw, including acquisition metadata&quot;| E
+    E --&gt;|&quot;cohort-candidates.tsv with restored acquisition identity&quot;| B
+    M --&gt;|&quot;assay-metadata: fraction TSVs + fractions.json&quot;| B
+    B --&gt;|&quot;fraction candidates.tsv + assays.tsv + acquisition JSON&quot;| TIN
+    TIN --&gt;|&quot;tric-input/run.tsv + assays.tsv&quot;| T
+    B --&gt;|&quot;fraction candidates.tsv + assays.tsv + acquisition JSON&quot;| U
+    T --&gt;|&quot;fraction-aligned.tsv + assays.tsv&quot;| W
+    U --&gt;|&quot;fraction-selected.tsv + assays.tsv&quot;| W
+    W --&gt;|&quot;manifest + reports + assays + acquisitions.tsv + diagnostics&quot;| A
+</code></pre>
+<ol>
+<li><strong>Validate and split the target library.</strong> <code>validate_EasyPQPLibrary</code> rejects
+   decoy input rows, malformed rows, invalid decoy flags, and empty libraries.
+   <code>split_EasyPQPLibrary</code> retains each fraction's rows. DIA-NN-specific annotation
+   preparation is used only on the DIA-NN route.</li>
+<li><strong>Prepare native fraction assays.</strong> <code>prepare_OpenSWATHAssayLibrary</code> selects
+   transitions with <code>OpenSwathAssayGenerator</code>; <code>generate_OpenSWATHDecoys</code> then
+   generates a target/decoy PQP independently for each fraction. Fragments,
+   library intensities, expected RT, and ion mobility remain fraction-specific.
+   There is no intermediate PQP merge, reference-fragment harmonization, or resplit.</li>
+<li><strong>Extract candidates.</strong> <code>quantitate_OpenSWATH</code> invokes <code>OpenSwathWorkflow</code>
+   once per acquisition using the corresponding fraction PQP. An optional process
+   writes an INI containing explicit workflow overrides. Native tools supply omitted defaults.</li>
+<li><strong>Merge all OSWs once.</strong> <code>merge_OpenSWATHFeatures</code> runs
+   <code>MergeOpenSWATHFeatures.py</code> with Python's <code>sqlite3</code>. It clones the native schema,
+   assigns globally unique precursor and transition IDs per fraction, unifies
+   target peptide identities and fixed upstream protein groups, and rewrites all
+   experimental feature references. Samples within a fraction must use the same
+   prepared library. Feature IDs are unique across the whole cohort.</li>
+<li><strong>Score peak groups once.</strong> <code>score_OpenSWATHPeakGroups</code> trains a single
+   PyProphet model across the cohort. Its candidate groups remain distinct by
+   sample and fraction-specific precursor ID.</li>
+<li><strong>Infer peptide and protein confidence.</strong> Separate processes invoke native
+   PyProphet for both <code>experiment-wide</code> and <code>global</code> contexts. Because <code>RUN.ID</code>
+   represents samples, experiment-wide inference selects each sample's strongest
+   evidence across its fractions and calibrates confidence across the cohort.
+   Global inference selects evidence across the complete cohort. Inference does
+   not sum scores, calculate abundance, or change upstream protein-group membership.</li>
+<li><strong>Export and restore acquisition identity.</strong> <code>ExportOpenSWATHCandidates.py</code>
+   reuses PyProphet's reader/writer and native quantities, using left protein joins
+   so unassigned peptides survive. It attaches sample and global confidence and
+   restores original acquisition filenames, fraction IDs, and original feature IDs
+   from the OSW metadata. Alternative candidates and decoys remain for alignment.</li>
+<li><strong>Split candidates for selection.</strong> <code>split_OpenSWATHCandidates</code> writes one
+   candidate TSV, remapped assay TSV, and acquisition JSON per fraction. Expected
+   RT annotations already belong to the correct fraction assay; no restoration is needed.</li>
+<li><strong>Select or align.</strong> For one biological sample, <code>select_OpenSWATHFeatures</code>
+   chooses the best passing feature per fraction assay without any TRIC step.
+   For multiple samples, <code>prepare_TRICInput</code> prepares per-acquisition tables and
+   <code>align_OpenSWATHFeatures</code> runs TRIC within each fraction across samples.
+   No raw-signal requantification or intensity imputation is performed.</li>
+<li><strong>Aggregate quantities.</strong> A separate manifest process supplies the fraction
+    reports and acquisition mapping to the R script. It keeps TRIC-selected
+    measurements after global peptide/group identity filtering, including weaker
+    observations accepted through alignment. Direct single-sample selection retains
+    strict peak-group and sample/global confidence checks. Each measurement remains
+    a separate sample/fraction/precursor row in the report and precursor matrix.
+    The script optionally normalizes these quantities and calculates sample-level
+    protein-group MaxLFQ with fraction-specific feature IDs using the DIA-NN R
+    package. Different fraction fragment selections are allowed; fixed upstream
+    protein membership is still checked.</li>
+</ol>
+<h2 id="osw-identities-and-fraction-metadata">OSW identities and fraction metadata</h2>
+<p>The merged/scored/inferred OSWs retain the native tables and add:</p>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RUN</code> (native)</td>
+<td>One numeric ID and sample name in <code>FILENAME</code> per biological sample</td>
+</tr>
+<tr>
+<td><code>PRECURSOR_FRACTION</code></td>
+<td>Cohort precursor ID, fraction ID, original local precursor ID, and actual modified/unmodified assay sequences</td>
+</tr>
+<tr>
+<td><code>ACQUISITION</code></td>
+<td>Acquisition ID, sample <code>RUN_ID</code>, fraction, stable pipeline run ID, original filename, and original native run ID</td>
+</tr>
+<tr>
+<td><code>FEATURE_ACQUISITION</code></td>
+<td>Cohort feature ID, acquisition ID, and original acquisition-local feature ID</td>
+</tr>
+</tbody>
+</table>
+<p>The same chemical precursor in F1 and F2 has different <code>PRECURSOR.ID</code> values;
+its F1 assay uses the same cohort ID in every sample. Target assays share a
+<code>PEPTIDE.ID</code> by modified sequence, and protein mappings retain the upstream groups.
+Independent native shuffling can give a target different decoy sequences across
+fractions. Decoy peptide confidence identities are therefore paired by the target
+modified sequence, giving target and decoy inference the same fraction search
+opportunities. The native <code>PEPTIDE</code> row stores one representative decoy sequence;
+<code>PRECURSOR_FRACTION</code> retains the actual sequence of every fraction assay, which is
+restored in candidate exports. Extracted fragment definitions and scores are unchanged.</p>
+<p>PyProphet reads the standard tables; the pipeline explicitly preserves the metadata
+through its scoring/inference copies. TRIC receives acquisition-specific identities,
+not the sample-level <code>RUN.ID</code> used for confidence estimation. PQP/OSW databases remain
+intermediate files, while <code>acquisitions.tsv</code> is published with the cohort reports.</p>
+<p>All stdout/stderr uses standard Nextflow logs. The shared process logger copies
+<code>.command.*</code> files under <code>&lt;log_output_dir&gt;/process-log/&lt;process&gt;/</code>, with fraction
+or acquisition subdirectories for processes that run more than once. Native PDFs,
+optional override INI, and TRIC YAML are published under <code>output/OpenSWATH/diagnostics/</code>.</p>
+<h2 id="containers-and-acquisition-formats">Containers and acquisition formats</h2>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Default image</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EasyPQP validation/splitting and INI writing</td>
+<td><code>ghcr.io/theboutroslab/pyopenms:3.5.0</code></td>
+</tr>
+<tr>
+<td>OpenMS</td>
+<td><code>ghcr.io/theboutroslab/openms:3.6.0</code></td>
+</tr>
+<tr>
+<td>PyProphet and SQLite merging/candidate preparation</td>
+<td><code>ghcr.io/theboutroslab/pyprophet:3.0.15</code></td>
+</tr>
+<tr>
+<td>TRIC</td>
+<td><code>ghcr.io/theboutroslab/msproteomicstools:0.11.0</code></td>
+</tr>
+<tr>
+<td>Aggregation</td>
+<td><code>ghcr.io/theboutroslab/diann-rpackage:af538f6</code></td>
+</tr>
+</tbody>
+</table>
+<p>Override these through <code>docker_image_openms</code>, <code>docker_image_pyprophet</code>,
+<code>docker_image_msproteomicstools</code>, and <code>docker_image_diann_rpackage</code>.
+The default OpenMS image requires mzML. Direct Bruker <code>.d</code> input requires a suitable
+OpenTIMS-enabled image and <code>openswath_supports_bruker = true</code>; that flag acknowledges
+image capability, it does not add the capability. Use original DIA acquisitions,
+not reconstructed diaTracer spectra. <code>copy_inputs_to_work</code> also applies to OpenSWATH.</p>
+<h2 id="tool-options-and-calibration">Tool options and calibration</h2>
+<p>Use exact command names as independent namespaces. Optional OpenMS namespaces
+are omitted by default; the installed executable supplies every omitted value.
+Declare a namespace only when supplying overrides. Nextflow 24.10 rejects empty
+namespace blocks, including <code>OpenSwathWorkflow {}</code>, during configuration loading.
+The example below contains explicit user choices, not pipeline defaults:</p>
+<pre><code class="language-groovy">params {
+    OpenSwathWorkflow {
+        mz_extraction_window = 15.0
+        mz_extraction_window_unit = 'ppm'
+        Calibration {
+            auto_irt {
+                enabled = false
+            }
+        }
+        Scoring {
+            Scores {
+                use_rt_score = false
+            }
+        }
+    }
+    OpenSwathAssayGenerator {
+        min_transitions = 3
+        max_transitions = 6
+    }
+    OpenSwathDecoyGenerator {
+        method = 'shuffle'
+    }
+    PyProphet {
+        score {
+            classifier = 'LDA'
+        }
+        // Optional inference overrides; leave unused namespaces commented out.
+        // 'infer-peptide' {
+        //     lfdr_truncate = false
+        // }
+        // 'infer-protein' {
+        //     pi0_method = 'bootstrap'
+        // }
+        export {
+            transition_quantification = true
+            max_rs_peakgroup_qvalue = 1.01
+            max_global_peptide_qvalue = 1.01
+            max_global_protein_qvalue = 1.01
+        }
+    }
+    TRIC {
+        method = 'LocalMST'
+        realign_method = 'lowess'
+        max_rt_diff = 60
+        alignment_score = 0.0001
+        fdr_cutoff = 0.01
+        max_fdr_quality = 0.05
+    }
+    AggregateOpenSWATHQuantitation {
+        qvalue = 0.01
+        peptide_qvalue = 0.01
+        protein_qvalue = 0.01
+        normalization = 'none'
+    }
+}
+</code></pre>
+<p>Nested namespaces flatten to native colon-delimited names: for example,
+<code>OpenSwathWorkflow.Calibration.auto_irt.enabled</code> becomes
+<code>OpenSwathWorkflow:1:Calibration:auto_irt:enabled</code> in the INI. Quoted native keys
+such as <code>'Calibration:auto_irt:enabled'</code> also work; declaring the same leaf through
+both forms is an error. No catalogue of scientific parameters or defaults is
+maintained in the pipeline. OpenMS checks native parameter names, types, and values
+when it runs; settings must be supported by the selected executable version.</p>
+<p><code>WriteOpenMSINI.py</code> serializes explicit strings, integers, floating-point numbers,
+booleans, and nonempty homogeneous lists. Workflow INI booleans are native strings
+<code>true</code>/<code>false</code>, so <code>enabled = false</code> remains an explicit false override. Use <code>15.0</code>
+for floating-point INI parameters, and a base INI to express typed empty lists.
+With no base INI, the generated file contains only explicit overrides. When
+<code>openswath_ini</code> is supplied, its values are retained unless explicitly overridden
+by <code>params.OpenSwathWorkflow</code>. Updating OpenMS automatically changes omitted
+defaults; values present in a user-supplied base INI remain user choices.</p>
+<p>All PyProphet options live under one <code>PyProphet</code> namespace, grouped by command:</p>
+<table>
+<thead>
+<tr>
+<th>Child namespace</th>
+<th>Process</th>
+<th>Options</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>score</code></td>
+<td><code>score_OpenSWATHPeakGroups</code></td>
+<td>Native scoring options; pipeline default <code>classifier = 'LDA'</code>.</td>
+</tr>
+<tr>
+<td><code>'infer-peptide'</code></td>
+<td><code>infer_OpenSWATHPeptide</code></td>
+<td>Native peptide error-estimation options.</td>
+</tr>
+<tr>
+<td><code>'infer-protein'</code></td>
+<td><code>infer_OpenSWATHProtein</code></td>
+<td>Native protein error-estimation options.</td>
+</tr>
+<tr>
+<td><code>export</code></td>
+<td><code>export_OpenSWATHCandidates</code></td>
+<td>Candidate-export options passed to the PyProphet API adapter.</td>
+</tr>
+</tbody>
+</table>
+<p>The inference namespaces accept <code>parametric</code>, <code>pfdr</code>, <code>pi0_lambda</code>, <code>pi0_method</code>,
+<code>pi0_smooth_df</code>, <code>pi0_smooth_log_pi0</code>, <code>lfdr_truncate</code>, <code>lfdr_monotone</code>,
+<code>lfdr_transformation</code>, <code>lfdr_adj</code>, <code>lfdr_eps</code>, and <code>color_palette</code>. Omitted settings
+use native PyProphet defaults; <code>pi0_lambda</code> is a three-number list. Input/output
+paths and <code>context</code> are managed; both inference processes use the complete cohort
+and run <code>--context experiment-wide</code> followed by <code>--context global</code>.</p>
+<p>For scoring and inference, Boolean values emit explicit paired switches:
+<code>lfdr_truncate = false</code> becomes <code>--no-lfdr_truncate</code>, while <code>true</code> emits
+<code>--lfdr_truncate</code>. The presence-only scoring flag <code>profile</code> is omitted when false.
+Lists supply multiple command arguments, such as <code>pi0_lambda = [0.1, 0.5, 0.05]</code>.</p>
+<p><code>PyProphet.export</code> supports <code>transition_quantification</code>, <code>max_rs_peakgroup_qvalue</code>,
+<code>max_global_peptide_qvalue</code>, and <code>max_global_protein_qvalue</code>. The process passes
+these directly to <code>ExportOpenSWATHCandidates.py</code> using the native <code>pyprophet export tsv</code>
+argument names, including <code>--in</code>, <code>--out</code>, and
+<code>--transition_quantification</code> / <code>--no-transition_quantification</code>. No JSON options
+file is used. When called directly, the script uses native export q-value defaults
+(0.05 for peak groups, 0.01 for global peptides and proteins), enables transition
+quantification, and derives a <code>.tsv</code> output path from the input if <code>--out</code> is omitted.
+Its <code>--help</code> lists supported arguments, defaults, and fixed workflow behavior.</p>
+<p>The pipeline explicitly supplies 1.01 for the three export q-value cutoffs so all
+candidate confidence values remain available before final filtering. A smaller
+export cutoff removes candidates before TRIC or direct selection; final reporting
+cutoffs remain in the separate <code>AggregateOpenSWATHQuantitation</code> namespace.
+The adapter always writes one <code>legacy_merged</code> TSV with peptide/protein confidence,
+decoys retained, IPF and native alignment recovery disabled, and acquisition
+provenance restored. It preserves peptides without protein annotations. These
+behaviors are fixed rather than exposed as configurable CLI arguments.
+<code>max_transition_pep</code>, IPF filtering, and alignment-recovery cutoffs are not exposed:
+the workflow does not perform transition-level scoring, IPF, or native alignment.</p>
+<pre><code class="language-bash">python3 ExportOpenSWATHCandidates.py \
+    --in cohort-protein.osw \
+    --out cohort-candidates.tsv \
+    --transition_quantification \
+    --max_rs_peakgroup_qvalue 1.01 \
+    --max_global_peptide_qvalue 1.01 \
+    --max_global_protein_qvalue 1.01
+</code></pre>
+<p><code>AggregateOpenSWATHQuantitation</code> controls final quantitation and reporting:</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>qvalue</code></td>
+<td><code>0.01</code></td>
+<td>Direct peak-group confidence cutoff and single-sample feature selection; identifies weaker TRIC-supported observations without rejecting them.</td>
+</tr>
+<tr>
+<td><code>peptide_qvalue</code></td>
+<td><code>0.01</code></td>
+<td>Global peptide identity filter for all routes; also sample-level filtering for direct selection.</td>
+</tr>
+<tr>
+<td><code>protein_qvalue</code></td>
+<td><code>0.01</code></td>
+<td>Global protein-group identity filter for assigned peptides; also sample-level filtering for direct selection.</td>
+</tr>
+<tr>
+<td><code>normalization</code></td>
+<td><code>'none'</code></td>
+<td>One factor per sample applied to fraction-specific measurements; choices <code>none</code> and <code>median</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>These are independent of the loose candidate-export cutoffs under <code>PyProphet.export</code>.
+Move the former top-level <code>openswath_report_qvalue</code>, <code>openswath_peptide_qvalue</code>,
+<code>openswath_protein_qvalue</code>, and <code>openswath_normalization</code> settings into this namespace;
+old names are rejected during configuration validation.</p>
+<p>Move existing <code>PyProphet.classifier</code> settings into <code>PyProphet.score</code>, and replace
+<code>PyProphetPeptide</code> / <code>PyProphetProtein</code> with the corresponding inference children.
+The old layout is rejected during configuration validation.</p>
+<p>Assay/decoy namespaces also accept arbitrary nested subsections; these are flattened
+and passed as native command-line options. For these commands and TRIC, Boolean
+<code>true</code> emits a standalone flag and <code>false</code> omits it. Use strings <code>'true'</code>/<code>'false'</code>
+for value-taking OpenMS Boolean options and <code>'True'</code>/<code>'False'</code> for TRIC Boolean
+values. Lists supply multiple values to an option.
+The previous <code>OpenSWATH.assay</code>, <code>.decoy</code>, and <code>.workflow</code> namespaces are rejected;
+use the exact command namespaces above.</p>
+<p>Precedence is native OpenMS defaults, then the optional base INI, then explicit
+workflow namespace overrides, then pipeline-managed execution arguments. Input and
+output paths, allocated threads, the workflow INI argument, and staged calibration
+files cannot be overridden through command namespaces. Other file-valued settings
+must reference paths visible inside the quantitation container; arbitrary INI paths
+are not automatically staged or rewritten.</p>
+<p>Calibration is a run-specific analysis choice. The pipeline no longer disables
+automatic iRT calibration or RT scoring, and it no longer supplies an extraction
+window or mass tolerance by default. Choose settings appropriate for the library's
+RT units and the acquisition. For example, a deliberately uncalibrated search can
+set <code>rt_extraction_window = -1.0</code>, <code>Calibration.auto_irt.enabled = false</code>, and
+<code>Scoring.Scores.use_rt_score = false</code> explicitly. For calibrated extraction:</p>
+<pre><code class="language-groovy">params {
+    openswath_calibrants = '/data/irt-assays.tsv'
+    OpenSwathWorkflow {
+        rt_extraction_window = 600.0
+        Scoring {
+            Scores {
+                use_rt_score = true
+            }
+        }
+    }
+}
+</code></pre>
+<p>Other staged inputs are <code>openswath_rt_norm</code> (a shared <code>.trafoXML</code> transformation),
+<code>openswath_windows</code> (window TSV), and the optional base <code>openswath_ini</code>. Do not
+supply calibrants and an RT transformation together. Only share a transformation
+across runs if valid for all of them; use calibrants for run-specific fitting.
+<code>openswath_save_chromatograms</code> retains sqMass files in work directories.</p>
+<p>For multi-sample cohorts, TRIC selects a primary cluster (<code>align_clusterid == 1</code>)
+using a confident seed and RT matching, with weaker extension candidates limited by
+<code>TRIC.max_fdr_quality</code>. Aggregation requires this selection marker and retains
+selected measurements with positive quantities that pass global peptide/protein-group
+identity filters. It does not reject those measurements for failing the direct
+peak-group cutoff or pre-alignment sample-level peptide/protein cutoffs. Original
+q-values remain unchanged and do not become alignment-adjusted confidence estimates.
+For one sample, strict direct peak-group and sample/global identity filters remain.</p>
+<p>A selected TRIC observation is marked recovered when it fails any direct-confidence
+check: the peak-group <code>qvalue</code>, sample <code>peptide_qvalue</code>, or assigned sample
+<code>protein_qvalue</code>. This flag describes why the observation can contribute through
+alignment; it does not claim a new significance level. For example, a selected
+peak group with raw q-value 0.03 can contribute with the default 0.01 direct cutoff
+when its global identity passes and TRIC accepts it under <code>max_fdr_quality = 0.05</code>.</p>
+<p><code>TRIC.target_fdr</code> is optional. A positive value enables native assay-level seed
+calibration across runs; keep <code>fdr_cutoff</code> at its native default of 0.01 in that mode.
+A nondefault fixed <code>fdr_cutoff</code> cannot be combined with enabled <code>target_fdr</code>.
+Omitting <code>target_fdr</code> (or using a nonpositive value) retains fixed-cutoff behavior,
+where <code>max_fdr_quality</code> must be at least <code>fdr_cutoff</code>. Seed calibration does not
+assign corrected q-values to recovered observations or guarantee a particular FDR
+for each quantified matrix cell. Native TRIC alignment statistics remain in its
+process logs, with selected target/decoy counts also summarized by aggregation.
+The default image supports the Python LocalMST implementation and statsmodels
+LOWESS, not TRIC's optional Cython acceleration or R smoothers.</p>
+<h2 id="final-outputs-and-quantity-definitions">Final outputs and quantity definitions</h2>
+<p>Only cohort results are published under <code>output/OpenSWATH/</code>. PQP/OSW databases,
+per-fraction reports, candidate TSVs, and optional chromatograms remain intermediate.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;dataset_id&gt;-report.tsv</code></td>
+<td>One row per sample, fraction, and precursor; actual feature quantities, coordinates, provenance, recovery flag, sample/global confidence, and sample-level protein quantities</td>
+</tr>
+<tr>
+<td><code>&lt;dataset_id&gt;-report.pr_matrix.tsv</code></td>
+<td>Normalized quantities with separate rows for each fraction/precursor pair</td>
+</tr>
+<tr>
+<td><code>&lt;dataset_id&gt;-report.modified_peptide_matrix.tsv</code></td>
+<td>Sum of precursor charge states for each modified sequence within each fraction</td>
+</tr>
+<tr>
+<td><code>&lt;dataset_id&gt;-report.stripped_peptide_matrix.tsv</code></td>
+<td>Sum across charges and modifications for each stripped sequence within each fraction</td>
+</tr>
+<tr>
+<td><code>&lt;dataset_id&gt;-report.pg_matrix.tsv</code></td>
+<td>Protein-group MaxLFQ from the DIA-NN R package, with <code>Protein.Group</code> and <code>Protein.Ids</code> identifiers</td>
+</tr>
+<tr>
+<td><code>&lt;dataset_id&gt;-report.fraction_coverage.tsv</code></td>
+<td>Expected sample/fraction combinations, <code>Acquisition.Present</code>, <code>Precursors.Observed</code>, quantities, and acquisition filename/path</td>
+</tr>
+<tr>
+<td><code>&lt;dataset_id&gt;-report.normalization.tsv</code></td>
+<td>Explicit normalization method and sample factors</td>
+</tr>
+<tr>
+<td><code>&lt;dataset_id&gt;-report.selection_stats.tsv</code></td>
+<td>Per-sample/fraction target/decoy counts before removal: selected, directly confident, alignment-supported, passing global identity and quantitation filters, plus quantities</td>
+</tr>
+<tr>
+<td><code>acquisitions.tsv</code></td>
+<td><code>run_id</code>, <code>sample_name</code>, <code>fraction_id</code>, acquisition filename, and resolved <code>acquisition_path</code></td>
+</tr>
+<tr>
+<td><code>diagnostics/</code></td>
+<td>Generated override INI when configured, PyProphet QC PDFs, and multi-run TRIC YAML diagnostics</td>
+</tr>
+<tr>
+<td><code>output.sha512</code></td>
+<td>Checksums of all final files except the checksum file itself</td>
+</tr>
+</tbody>
+</table>
+<p>The stripped-peptide and fraction-coverage filenames, and <code>Precursors.Observed</code>,
+match the fractionated DIA-NN route. OpenSWATH's coverage table retains all its
+additional fields, including <code>Acquisition.Present</code>, <code>Quantity</code>, and acquisition
+provenance. It still reports zero observed precursors for an acquisition with no
+accepted measurements; missing intensities are not converted to zero.</p>
+<p>In the published manifest, <code>acquisition</code> contains only the filename, such as
+<code>LFQ_01.mzML</code>, and <code>acquisition_path</code> preserves the resolved full path previously
+stored there. Internal OSW and TRIC acquisition metadata continues to retain full
+paths. Match manifests across workflows by <code>(sample_name, fraction_id)</code>, since
+<code>run_id</code> is specific to the OpenSWATH route.</p>
+<p>For downstream consumers upgrading from v2.0.x, replace <code>.peptide_matrix.tsv</code> with
+<code>.stripped_peptide_matrix.tsv</code>, <code>.coverage.tsv</code> with <code>.fraction_coverage.tsv</code>, and
+coverage <code>Precursors</code> with <code>Precursors.Observed</code>. Read <code>acquisition_path</code> wherever a
+full source path is needed. Old filenames are not emitted as aliases. These changes
+do not alter quantitation, filtering, or fraction-specific row identities.</p>
+<p><code>Precursor.Quantity</code> is the selected MS2 feature area for one sample, fraction,
+and precursor. Measurements from different fractions are never summed into one
+precursor quantity, even when their sequence and charge match. The report key is
+<code>Run</code>, <code>Fraction.ID</code>, and <code>Precursor.Id</code>; <code>Precursor.Id</code> retains its chemical
+<code>PEPTIDE/2</code> format. Each fraction retains its own selected fragments and reference
+intensities. Fixed upstream protein membership is validated across fractions;
+different transition profiles are allowed. Missing sample/fraction measurements
+remain absent from the report and missing in matrices, without zero filling or substitution.
+Missing values are stored as <code>NA</code> in R and written as empty TSV fields, matching
+the custom DIA-NN writer.</p>
+<p><code>Precursor.Normalised</code> equals raw quantity by default. Optional median normalization
+computes each sample's median over its positive fraction-specific measurements and
+scales it to the median of sample medians. The resulting single factor is applied
+to all that sample's fractions and recorded in <code>.normalization.tsv</code>. This scaling
+does not equalize fractions separately or implement MaxQuant's delayed normalization;
+its factors can depend on which measurements are observed.</p>
+<p><code>PG.Quantity</code> and <code>PG.Normalised</code> sum the same top three fraction-specific features
+per upstream group, selected by median normalized quantity across samples, with
+fraction and precursor IDs breaking ties. Only observed selected features contribute;
+missing features are not replaced by another fraction or a sample-specific alternative.
+These top-three sums can still vary with missing measurements and are custom estimates.
+<code>PG.MaxLFQ</code> uses all positive normalized fraction-specific features. An internal ID
+represents each <code>(Fraction.ID, Precursor.Id)</code> pair, so <code>diann_maxlfq()</code> compares the
+same fraction/precursor across samples while keeping biological samples as columns.
+The internal ID is not published and does not change <code>Precursor.Id</code>. Protein quantities
+are sample-level estimates repeated on each corresponding fraction/precursor report
+row; <code>.pg_matrix.tsv</code> contains one row per upstream protein group, with
+<code>Protein.Group</code> and <code>Protein.Ids</code> followed by sample columns. The accession membership
+comes from the upstream group; protein names are not available in the current
+OpenSWATH annotation mapping and are not fabricated. These are custom
+estimates, not DIA-NN's native protein values. Both precursor and peptide matrices
+include <code>Fraction.ID</code> as a row identifier; peptide sums stay within their fraction.
+Blank upstream <code>ProteinId</code> values are allowed. Those precursors remain in the
+precursor report and peptide matrices, subject to the route-specific measurement
+acceptance policy and global peptide identity cutoff. They have blank <code>Protein.Group</code>/<code>Protein.Ids</code>, missing protein-group confidence
+and quantities (empty TSV fields), and no protein-level reporting cutoff is applied. They are excluded
+from protein-group inference, top-three sums, and MaxLFQ. No placeholder group is
+created. Conflicting upstream assignments for the same precursor or modified
+peptide remain an error.</p>
+<p>The report contains these 25 columns in this order:</p>
+<pre><code class="language-text">Run
+Protein.Group
+Protein.Ids
+Modified.Sequence
+Stripped.Sequence
+Precursor.Id
+Precursor.Charge
+Precursor.Quantity
+Precursor.Normalised
+PG.Quantity
+PG.Normalised
+PG.MaxLFQ
+Q.Value
+Peptide.Q.Value
+PG.Q.Value
+Global.Peptide.Q.Value
+Global.PG.Q.Value
+RT
+RT.Start
+RT.Stop
+Fraction.ID
+Run.ID
+Feature.ID
+Cohort.Feature.ID
+Quantitation.Recovered
+</code></pre>
+<p><code>Q.Value</code>, RT, and boundaries describe the actual acquired feature in that row.
+<code>Run.ID</code> is the stable pipeline acquisition ID, matching <code>run_id</code> in
+<code>acquisitions.tsv</code>; it is distinct from the merged OSW's sample-level <code>RUN.ID</code>.
+<code>Feature.ID</code> is the original acquisition's feature ID, and <code>Cohort.Feature.ID</code>
+links directly to the merged OSW's <code>FEATURE.ID</code>. IDs remain strings to preserve
+64-bit precision. <code>Quantitation.Recovered</code> is true when TRIC accepted this particular
+measurement despite failing direct confidence checks. Areas and q-values are not
+reweighted. No representative-feature fields, cross-fraction precursor counts,
+coverage flags, or constant method descriptions are included in the report.
+Acquisition coverage and selection diagnostics remain separate files.</p>
+<p><code>Peptide.Q.Value</code> and <code>PG.Q.Value</code> carry sample-level native PyProphet
+experiment-wide confidence, selecting evidence across that sample's fractions.
+<code>Global.Peptide.Q.Value</code> and <code>Global.PG.Q.Value</code> carry global confidence for the
+cohort. Sample confidence is consistent across fractions/charges for the same
+sample/entity; global confidence is consistent across all samples. These values
+come from native inference, not a minimum of fraction-specific q-values. Global
+peptide and protein-group cutoffs apply to both selection routes. Sample-level
+cutoffs are required for direct selection but remain descriptive for TRIC-selected
+measurements. None of these q-values estimates uncertainty in the intensity itself.</p>
+<p>Selection diagnostics are calculated on all selected targets and decoys before
+final decoy removal. <code>Passing.Quantitation.Filters</code> and <code>Retained.Quantity</code> describe
+rows passing identity, quantity, and route-specific acceptance checks, including
+decoys for comparison. Final reports and matrices contain only targets. The counts
+are diagnostic summaries, not new q-values or a calibrated final FDR estimate.</p>
+<h2 id="integration-cases">Integration cases</h2>
+<p><code>test-integration-OpenSWATH</code>, <code>test-integration-OpenSWATH-fractionated</code>, and
+<code>test-integration-OpenSWATH-single</code> use the existing E. coli test data. Each has an
+input CSV in its own directory and expands <code>$TEST_DATA_DIR</code> with the shared test
+helper. Run them on the worker through <code>test/run-nftest.sh</code>; they have not been run locally.</p>
+<p>The OpenSWATH integration configs explicitly select an uncalibrated full-RT search
+and a 20 ppm extraction tolerance. They require the regenerated E. coli mzML
+fixtures preprocessed with ProteoWizard's
+<code>--filter "demultiplex optimization=overlap_only"</code>. The original acquisitions use
+staggered 8 Th isolation windows offset by approximately 4 Th; demultiplexing
+resolves the overlapping measurements before OpenSWATH extraction. Demultiplex
+complete acquisitions before producing time-cropped fixtures so neighboring-cycle
+information is available. The pipeline consumes the prepared mzML files at the
+paths in the test CSVs and inherits OpenSwathWorkflow's native
+<code>min_upper_edge_dist</code> default. No window-assignment workaround is applied.</p>
+<p>The fractionated and single-acquisition CSVs use the regenerated E. coli filenames
+without <code>_indexed</code> (<code>-10min-{3,4,5}.mzML</code> and <code>-30min-3.mzML</code>, respectively). For
+this dataset, the older <code>_indexed-*</code> fixtures retain overlapping 8 Th windows;
+the regenerated files record demultiplexing and approximately 4 Th windows.</p>
+              
+            </div>
+          </div><footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <!-- Copyright etc -->
+  </div>
+
+  Built with <a href="https://www.mkdocs.org/">MkDocs</a> using a <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a> provided by <a href="https://readthedocs.org">Read the Docs</a>.
+</footer>
+          
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    
+        <span>
+          <a href="https://github.com/TheBoutrosLab/pipeline-quantitate-ProteomicDIA/tree/v2.0.2" class="fa fa-github" style="color: #fcfcfc"> GitHub</a>
+        </span>
+    
+    
+    
+  </span>
+</div>
+    <script src="../js/jquery-3.6.0.min.js"></script>
+    <script>var base_url = "..";</script>
+    <script src="../js/theme_extra.js"></script>
+    <script src="../js/theme.js"></script>
+      <script src="../js/version-select.js"></script>
+    <script>
+        jQuery(function () {
+            SphinxRtdTheme.Navigation.enable(true);
+        });
+    </script>
+
+</body>
+</html>
